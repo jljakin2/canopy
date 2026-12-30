@@ -35,6 +35,7 @@ This repository is public. Nothing from a real company goes into it: no transcri
 - Next.js (App Router), TypeScript, Tailwind, shadcn/ui.
 - Next.js ships its own docs in `node_modules/next/dist/docs/`. Read the relevant page there before using a Next.js API.
 - Supabase for the database and sign-in.
+- Vercel for hosting, with a preview for every pull request.
 - Playwright for browser tests, from the first card that needs one.
 
 Library facts go stale. Before using any library API, setup step or CLI command, look it up with the Context7 connector for the version in `package.json`. Do not write it from memory.

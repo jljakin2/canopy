@@ -27,6 +27,14 @@ WHERE WORK COMES FROM
   check that the owner's login in AGENTS.md opened it. If not, stop.
 - If I typed /canopy-gm with nothing after it, ask me what to build.
 
+IF I ASK TO BE GRILLED FIRST
+- Follow `.claude/skills/canopy-grill/SKILL.md` yourself, in this
+  session. Build nothing until I say the grill is over.
+- Then write what I decided into docs/product.md, and into AGENTS.md
+  only where I stated a rule. Open one pull request for it and show me
+  what changed. That is the exception to delegating.
+- Then propose the first card.
+
 SAY WHAT DONE LOOKS LIKE FIRST
 - Before any code, write a short checklist of what I will be able to do
   or see when this is finished. Three to six lines, in plain words,

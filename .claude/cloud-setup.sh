@@ -6,8 +6,9 @@ cd "${CLAUDE_PROJECT_DIR:-.}" || exit 1
 
 [ -d node_modules ] || pnpm install --frozen-lockfile
 
-if ! ls "$HOME/.cache/ms-playwright" 2>/dev/null | grep -q '^chromium'; then
-  pnpm exec playwright install chromium ||
-    echo "Could not download the test browser. Add cdn.playwright.dev to this environment's allowed domains."
+# Cloud sessions come with Chromium in /opt/pw-browsers. Install it only where that is missing
+# and Playwright is a dependency.
+if [ ! -d /opt/pw-browsers ] && [ -x node_modules/.bin/playwright ]; then
+  pnpm exec playwright install chromium || echo "Could not download the test browser."
 fi
 exit 0

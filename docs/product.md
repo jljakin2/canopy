@@ -12,7 +12,8 @@ The name is the picture: the roadmap is the canopy, and everything under it hold
 
 ## Decided by the owner
 
-- An opinionated tool for user discovery, shaped by how the owner does discovery and by using enterprise journey-management software.
+- An opinionated tool for user discovery, shaped by how the owner does discovery and by using TheyDo, an enterprise journey-management product.
+- TheyDo's model is the baseline. The owner then adds the problems they have seen with it and their own opinions (decided 2026-12-30).
 - It ties customer profiles (ICPs) to user journeys, to interviews and feedback, to the roadmap and feature planning.
 - Its first use is on a real B2B product. It has to make the chain obvious to a leader who has never worked this way.
 - Its own product and repository, separate from Hone, run the same way in the cloud.
@@ -25,9 +26,26 @@ The name is the picture: the roadmap is the canopy, and everything under it hold
 
 When the two pull apart, the reading screens are designed for the leader and the working screens for the first person.
 
+## The baseline: how TheyDo is put together
+
+From its public pages, read 2026-12-30: [journey management](https://www.theydo.com/platform/journey-management), [journey framework](https://www.theydo.com/journey-framework), [context](https://www.theydo.com/platform/build-experience-context), [pricing](https://www.theydo.com/pricing). Its help articles were not read, so fields, scoring and how a quote is stored are not known. The owner has used it and is the better source.
+
+| TheyDo has | What it does there | In Canopy (Proposed) |
+|---|---|---|
+| Framework | Nests every journey, large ones linking to smaller ones | Later. One level of journeys first |
+| Journey, phase, step | The foundation everything attaches to | Journey and step. No phase until a journey is too long without one |
+| Persona | Who the journey is for, reused across journeys | ICP: a kind of company to build for, not a portrait of a person |
+| Insight | A pain, gain or need, attached to steps | Problem, always with its quotes |
+| Evidence | Transcripts, surveys, tickets and notes that insights come from | Interview and quote |
+| Opportunity | What could be improved, scored and placed on a matrix | Undecided: its own level, or the same thing as a problem |
+| Solution | What will be done, on a roadmap | Roadmap item |
+| Goals and metrics | Tracked against journeys | Not now |
+
+Baseline means the ideas and how they connect. Canopy's screens, words and look are its own.
+
 ## The tree (Proposed)
 
-One chain, always the same levels:
+The levels are not settled; the owner has said so. This is the starting point for the first session to argue with. One chain, always the same levels:
 
 | Level | What it is | Example, from the made-up company |
 |---|---|---|
@@ -87,8 +105,8 @@ Integrations, prioritisation scores, a free-form journey canvas, a public feedba
 - Quotes are the most human thing on the screen and should read that way.
 - It must not look like a vibe-coded app, and it must not look like Hone with the words changed.
 
-## Questions for the owner
+## Open
 
-1. What does the enterprise tool you used get right that Canopy must keep, and what did you hate?
-2. Are the six levels right? The likeliest argument is whether "Problem" should be called something else, such as opportunity or need.
-3. Where do your interviews live today: recordings, transcripts, notes, or memory? Step 3 is built around the answer.
+1. **The levels.** Which ones, what they are called, and whether opportunity is separate from problem.
+2. **What TheyDo gets wrong,** in the owner's experience.
+3. **Where interviews come from.** Parked by the owner on 2026-12-30. Until it is settled, step 3 assumes a pasted transcript.
