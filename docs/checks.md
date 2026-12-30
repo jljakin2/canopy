@@ -1,0 +1,35 @@
+# Checks
+
+A check that fails refuses the commit or the merge. The proof of what a card does is a separate agent using the running app (see `AGENTS.md`).
+
+| Check | What it refuses | Run it by hand | Commit hook | CI |
+|---|---|---|---|---|
+| Secret scan | Secrets, keys, email addresses and paths from a personal machine | `pnpm scan` | Staged files | Yes |
+| Type-check | Any TypeScript error | `pnpm typecheck` | Yes | Yes |
+| Lint | Any ESLint error or warning | `pnpm lint` | Yes | Yes |
+| Unit tests | A failing unit test | `pnpm test` | Yes | Yes |
+| Build | An app that does not build | `pnpm build` | No | Yes |
+
+`pnpm check` runs all five. CI (`.github/workflows/checks.yml`) runs on every pull request and every push to `main`.
+
+`pnpm install` turns the commit hook on by pointing git at `.githooks/`. To confirm, `git config core.hooksPath` prints `.githooks`.
+
+## Secret scan
+
+The scanner is secretlint, with its rules in `.secretlintrc.json`. To fix a false positive, add an entry to `allows` there; a comment that switches the scan off is refused. `scripts/scan-secrets.test.ts` tests every rule. Add a case when you add a pattern.
+
+It cannot recognise a real customer's name or words. A person or agent reads the diff for those.
+
+## Lint
+
+ESLint with the Next.js rules and Outtrue's recommended rules, which check accessibility, layout and use of the design tokens. The rules are described in `node_modules/outtrue/README.md`. No comment switches a rule off to get the lint green.
+
+| Rule turned off | Where | Why |
+|---|---|---|
+| `index-in-sync` | Everywhere | It wants a component index file. Canopy keeps none. |
+| `layout-only-classname`, `no-important`, `no-reach-in-selectors`, `no-raw-values` | `src/components/ui` | shadcn's components are written this way, and they are the design system itself. |
+
+## What the checks cannot see
+
+- Type-check, lint and unit tests read the working copy. If a file is half staged, the hook checks the whole file. CI checks exactly what was pushed.
+- A hook can be bypassed on one machine. Protect `main` on GitHub so nothing merges while `checks` is failing.
