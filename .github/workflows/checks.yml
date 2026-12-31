@@ -44,3 +44,23 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      # On pull requests only: the commit that lands on main already passed
+      # these. They run against a throwaway Supabase built from
+      # supabase/migrations inside this job, never the hosted project.
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        if: github.event_name == 'pull_request'
+        with:
+          version: 3.7.0
+
+      - name: Start a throwaway Supabase
+        if: github.event_name == 'pull_request'
+        run: supabase start --exclude imgproxy,mailpit,studio,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta,storage-api
+
+      - name: Second-account and exact-quote tests
+        if: github.event_name == 'pull_request'
+        run: pnpm local pnpm test:e2e
+
+      - name: Throw the Supabase away
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        run: supabase stop --no-backup

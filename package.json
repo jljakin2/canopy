@@ -10,6 +10,8 @@
     "lint": "eslint --max-warnings 0",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "local": "node scripts/local.mjs",
     "scan": "node scripts/scan-secrets.mjs",
     "scan:staged": "node scripts/scan-secrets.mjs --staged",
     "check": "pnpm scan && pnpm typecheck && pnpm lint && pnpm test && pnpm build",
@@ -17,6 +19,8 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.91.0",

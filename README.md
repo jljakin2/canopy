@@ -10,7 +10,10 @@ Not usable yet. The app is being built by coding agents working from the owner's
 
 ```sh
 pnpm install
-pnpm dev
+supabase start
+pnpm local pnpm dev
 ```
+
+This runs it against a throwaway Supabase on your machine, which needs Docker and the [Supabase CLI](https://supabase.com/docs/guides/local-development). `docs/checks.md` has the details. To use a hosted project instead, copy `.env.example` to `.env.local`, fill it in and run `pnpm dev`.
 
 MIT licensed. Skills copied from other projects keep their own licences; see `.claude/skills/VENDORED.md`.

@@ -10,6 +10,8 @@
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
+  /* Customers' exact words and nothing else, always through Quote or CustomerWords. */
+  --font-quote: var(--font-literata);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -51,7 +53,7 @@
      wider than the average letter, so 65 characters take 46ch. */
   --container-measure: 46ch;
 
-  /* Type: five roles and no other size. text-caption for metadata, counts and
+  /* Type: five roles for the interface and no other size. text-caption for metadata, counts and
      keys; text-ui for rows, menus, buttons and the bar; text-body for
      sentences that explain; text-title once on a page; text-display for a landing headline.
      Weights are 400 and 500; 600 comes only with a title or a display. */
@@ -69,6 +71,12 @@
   --text-display--line-height: 2.125rem;
   --text-display--font-weight: 600;
   --text-display--letter-spacing: -0.02em;
+  /* Two more for customers' words, set in the serif: text-quote in lists and
+     transcripts, text-quote-lead for the one quote a screen is about. */
+  --text-quote: 1.125rem;
+  --text-quote--line-height: 1.75rem;
+  --text-quote-lead: 1.5rem;
+  --text-quote-lead--line-height: 2.25rem;
 
   /* Space: seven steps and no other. Inside a group, step 2; between groups,
      step 5; between a page's sections, step 6. Used as gap-step-2, px-step-5. */
