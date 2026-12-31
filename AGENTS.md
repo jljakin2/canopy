@@ -31,7 +31,7 @@ This repository is public. Nothing from a real company goes into it: no transcri
 - Stay inside the card. Something worth doing that the card does not ask for becomes a new issue, not code.
 - Done means the blocking checks pass and a separate agent has shown every checklist line true in the running app. A card that changes nothing the app does (docs, process, checks) needs no agent.
 - `.claude/skills/canopy-gm/SKILL.md` is the procedure. The owner also has a personal skill called `gm`; it is for other repos. In this repo, follow only the files under `.claude/skills/canopy-*`.
-- The owner tests every card by opening the pull request's preview link. Only the owner merges.
+- The owner tests every card by opening the pull request's preview link. Who merges is under Git.
 - Pull requests reach the owner ready to merge in any order, back to back. Cards that touch the same files are stacked or merged into each other, with every conflict resolved, before the owner hears about them. Never give the owner a merge order.
 - When the agent owes work, it does the work. It does not list it for the owner.
 
@@ -98,7 +98,8 @@ Never skip a hook, never pass `--no-verify`, never weaken or delete a blocking t
 
 - One card, one branch, named for what the card delivers, for example `attach-quote-to-problem`.
 - One commit per card when it lands. One short subject line. No body, no assistant signature, no session link.
-- Never push to `main`, never force-push, never merge a pull request. The owner merges.
+- Never push to `main` and never force-push.
+- The owner merges, with one exception for now (decided 2026-12-31): while the first version is being put in place, the agent working for the owner merges its own pull requests once their checks and proof pass. It ends when the owner says they want to be selective again, and this line then goes.
 
 ## Memory
 
