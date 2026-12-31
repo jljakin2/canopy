@@ -1,0 +1,26 @@
+// The throwaway Supabase that the app and the tests run against on a machine
+// and in CI. `supabase start` builds it from ./migrations alone, and
+// `supabase stop --no-backup` throws it away. See docs/checks.md.
+// Anything not set here takes the CLI's default.
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "canopy",
+  "db": {
+    "major_version": 17,
+    // No seed: every test makes the rows it needs.
+    "seed": { "enabled": false }
+  },
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "local_smtp": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false },
+  "storage": { "enabled": false },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://localhost:3000",
+    "additional_redirect_urls": ["http://localhost:3000/**"],
+    // Off here, so signing up goes straight in. The hosted project has it on.
+    "email": { "enable_confirmations": false }
+  }
+}

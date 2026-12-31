@@ -9,10 +9,28 @@ A check that fails refuses the commit or the merge. The proof of what a card doe
 | Lint | Any ESLint error or warning | `pnpm lint` | Yes | Yes |
 | Unit tests | A failing unit test | `pnpm test` | Yes | Yes |
 | Build | An app that does not build | `pnpm build` | No | Yes |
+| Second-account and exact-quote tests | A second account, or nobody, reading or changing any row of the first's (`e2e/workspaces.spec.ts`). A quote that is not in its transcript character for character, or that can be altered or lost (`e2e/quotes.spec.ts`) | `pnpm local pnpm test:e2e`, with the throwaway Supabase running | No | On pull requests |
 
-`pnpm check` runs all five. CI (`.github/workflows/checks.yml`) runs on every pull request and every push to `main`.
+`pnpm check` runs the first five. CI (`.github/workflows/checks.yml`) runs on every pull request and every push to `main`.
 
 `pnpm install` turns the commit hook on by pointing git at `.githooks/`. To confirm, `git config core.hooksPath` prints `.githooks`.
+
+## The throwaway Supabase
+
+Tests never touch the hosted project. They run against a Supabase that the CLI builds in Docker from `supabase/migrations`, and refuse any address that is not this machine. CI starts one inside the job.
+
+```sh
+supabase start --exclude imgproxy,mailpit,studio,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta,storage-api
+pnpm local pnpm test:e2e   # the tests
+pnpm local pnpm dev        # the app, to look around in
+supabase stop --no-backup  # throw it away
+```
+
+`pnpm local <command>` runs a command with the throwaway's address and keys, over whatever the environment or `.env.local` says. It looks for `supabase` on the path; set `SUPABASE_CLI` if it is somewhere else. Where Supabase's image registry is blocked, set `SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io` before starting.
+
+After adding a migration, rebuild with `supabase db reset` and regenerate the types: `supabase gen types --local > src/lib/supabase/database.types.ts`.
+
+`e2e/workspaces.spec.ts` asks the API which tables exist, so a new table fails it until the first account is given a row there.
 
 ## Secret scan
 
