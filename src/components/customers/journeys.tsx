@@ -1,66 +1,28 @@
 "use client";
 
 import { GripVerticalIcon } from "lucide-react";
-import { startTransition, useOptimistic, useState } from "react";
+import { useState } from "react";
 
-import { toast } from "@/components/ui/toast";
 import { isBet } from "@/lib/data/principles";
-import type { PrincipleBasis, Result, Spine } from "@/lib/data/types";
+import type { PrincipleBasis, Spine } from "@/lib/data/types";
 import { orderSteps } from "@/lib/data/writes";
 import { cn } from "@/lib/utils";
 
-import { addJourney, addStep, orderJourneys, remove, rename } from "./actions";
+import { addJourney, addStep, order, remove, rename } from "./actions";
 import { AddInline } from "./add-inline";
 import { AddPrinciple } from "./add-principle";
-import { attempt } from "./drafts";
 import { EditInPlace, nameKey, startEditing } from "./edit-in-place";
 import { ItemMenu, type Move } from "./item-menu";
 import { PrincipleList, principlesAt } from "./principle-list";
 import { Section } from "./section";
+import { useOrder } from "./use-order";
 
 type Icp = Spine[number];
 type Journey = Icp["journeys"][number];
 type Step = Journey["steps"][number];
 
-/** A list that shows its new order at once, and goes back to the old one if that did not save. */
-function useOrder<T extends { id: string; name: string }>(items: T[], save: (ids: string[]) => Promise<Result>) {
-  const [shown, show] = useOptimistic(items);
-  const [said, say] = useState("");
-
-  function move(id: string, to: number) {
-    const from = shown.findIndex((item) => item.id === id);
-    if (to === from || to < 0 || to >= shown.length) return;
-    const next = shown.toSpliced(from, 1).toSpliced(to, 0, shown[from]);
-    startTransition(async () => {
-      show(next);
-      const result = await attempt(
-        () => save(next.map((item) => item.id)),
-        "The order didn't change. Check your connection and try again.",
-      );
-      if (result.ok) startTransition(() => say(`${shown[from].name} is now ${to + 1} of ${next.length}`));
-      else toast.add({ title: result.error, type: "error" });
-    });
-  }
-
-  const moves = (index: number, back: string, on: string): Move[] => [
-    { label: back, to: () => move(shown[index].id, index - 1), disabled: index === 0 },
-    { label: on, to: () => move(shown[index].id, index + 1), disabled: index === shown.length - 1 },
-  ];
-
-  return {
-    shown,
-    move,
-    moves,
-    announcement: (
-      <p role="status" className="sr-only">
-        {said}
-      </p>
-    ),
-  };
-}
-
 export function Journeys({ icp, principles }: { icp: Icp; principles: PrincipleBasis[] }) {
-  const { shown, moves, announcement } = useOrder(icp.journeys, (ids) => orderJourneys(icp.id, ids));
+  const { shown, moves, announcement } = useOrder(icp.journeys, (ids) => order("journeys", icp.id, ids));
   return (
     <Section title="Journeys">
       {announcement}
@@ -79,7 +41,7 @@ export function Journeys({ icp, principles }: { icp: Icp; principles: PrincipleB
         label="A job in their own life, start to finish"
         hint="One they would still do if you didn't exist, so not how they find, try or buy your product."
         example="Get a machine back and ready to rent again"
-        add={(name) => addJourney(icp.id, name)}
+        add={(name, id) => addJourney(id, icp.id, name)}
       />
     </Section>
   );
@@ -164,7 +126,7 @@ function JourneyRow({
               action="Add step"
               label={journey.steps.length === 0 ? "What happens first?" : "What happens next?"}
               example={journey.steps.length === 0 ? "Machine comes back through the gate" : undefined}
-              add={(name) => addStep(icp.id, journey.id, name)}
+              add={(name, id) => addStep(id, icp.id, journey.id, name)}
             />
           </li>
         </ol>

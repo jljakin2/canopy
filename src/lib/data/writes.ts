@@ -4,7 +4,7 @@ import { storedBody } from "@/lib/code-points";
 import { signedIn } from "@/lib/supabase/signed-in";
 
 import type { PrincipleDraft } from "./principles";
-import { failed, saved } from "./result";
+import { alreadySaved, failed, saved } from "./result";
 import type { DecisionKind, Result, SourceKind } from "./types";
 
 // The writes that touch several tables or carry a customer's words. Each is one
@@ -29,10 +29,6 @@ function place(draft: PrincipleDraft) {
 }
 
 const needsPrinciple: Result<never> = { ok: false, error: "Write the principle and say which ICP it is about." };
-const alreadySaved: Result<never> = {
-  ok: false,
-  error: "This was already saved, with something different in it. Reload to see what was saved.",
-};
 const principleTooLong =
   "That didn't save. A principle can be up to 1,000 characters, and what you write about it up to 10,000.";
 

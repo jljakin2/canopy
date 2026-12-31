@@ -1,16 +1,18 @@
 "use client";
 
 import { SearchIcon } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
 import { Basis } from "@/components/evidence/basis";
-import { maybeSaved, useDraft, useSave } from "@/components/principles/drafts";
+import { useDraft, useSave } from "@/components/principles/drafts";
 import { HeldEvidence } from "@/components/principles/held-evidence";
 import { PlaceLine, type PlaceNames } from "@/components/principles/place";
 import type { Held } from "@/components/principles/read";
 import { SaveRow } from "@/components/principles/save-row";
 import { PageSection } from "@/components/shell/page";
+import { SavedEarlier } from "@/components/shell/saved-earlier";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
@@ -22,26 +24,107 @@ import { isBet } from "@/lib/data/principles";
 import type { DecisionKind, PrincipleBasis } from "@/lib/data/types";
 import { recordDecision } from "@/lib/data/writes";
 
+import { editDecision } from "./actions";
 import { kinds } from "./words";
 
 export type Choice = { principle: PrincipleBasis; place: PlaceNames; contradictedBy: Held[] };
 
-type Draft = { title: string; kind: DecisionKind; note: string; principleIds: string[] };
+export type Written = { title: string; kind: DecisionKind; note: string; principleIds: string[] };
 
-const emptyDecision: Draft = { title: "", kind: "product", note: "", principleIds: [] };
+const emptyDecision: Written = { title: "", kind: "product", note: "", principleIds: [] };
 
-/** A decision, checked against the principles it relies on before it is saved. */
 export function NewDecision({ choices, userId }: { choices: Choice[]; userId: string }) {
-  const id = useId();
   const router = useRouter();
   const draft = useDraft(`new-decision:${userId}`, emptyDecision);
-  const { saving, problem, save } = useSave(maybeSaved);
-  const { value } = draft;
+  const { saving, problem, save } = useSave();
+  return (
+    <DecisionFields
+      choices={choices}
+      value={draft.value}
+      onChange={draft.change}
+      saving={saving}
+      problem={problem}
+      onSave={(written) =>
+        save(
+          () => recordDecision({ ...written, id: draft.id }),
+          (decisionId) => {
+            draft.sent(draft.value);
+            router.push(`/decisions/${decisionId}`);
+          },
+          () => {
+            draft.renew();
+            return <SavedEarlier href={`/decisions/${draft.id}`} />;
+          },
+        )
+      }
+    />
+  );
+}
+
+/** Changing a decision nobody knows the outcome of yet. `written` is how it stands now. */
+export function EditDecision({ decisionId, choices, written }: { decisionId: string; choices: Choice[]; written: Written }) {
+  const router = useRouter();
+  const now = JSON.stringify(written);
+  // `from` is how it stood when this draft was started.
+  const draft = useDraft(`edit-decision:${decisionId}`, { from: now, ...written });
+  const { saving, problem, save } = useSave();
+  const { from, ...value } = draft.value;
+  const href = `/decisions/${decisionId}`;
+  return (
+    <div className="flex flex-col gap-step-5">
+      {from !== now && !saving && (
+        <p role="status" className="text-ui text-pretty">
+          This decision was changed after you started. Saving replaces it with what is written here.{" "}
+          <Link
+            href={href}
+            className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            See it as it is
+          </Link>
+        </p>
+      )}
+      <DecisionFields
+        choices={choices}
+        value={value}
+        onChange={(next) => draft.change({ from, ...next })}
+        saving={saving}
+        problem={problem}
+        onSave={(next) =>
+          save(
+            () => editDecision(decisionId, written, next),
+            () => {
+              draft.clear();
+              router.push(href);
+            },
+          )
+        }
+      />
+    </div>
+  );
+}
+
+/** A decision, checked against the principles it relies on before it is saved. */
+function DecisionFields({
+  choices,
+  value,
+  onChange,
+  saving,
+  problem,
+  onSave,
+}: {
+  choices: Choice[];
+  value: Written;
+  onChange: (value: Written) => void;
+  saving: boolean;
+  problem: React.ReactNode;
+  onSave: (value: Written) => void;
+}) {
+  const id = useId();
   const picked = choices.filter(({ principle }) => value.principleIds.includes(principle.id));
 
   function pick(principleId: string, on: boolean) {
     const others = value.principleIds.filter((one) => one !== principleId);
-    draft.change({ ...value, principleIds: on ? [...others, principleId] : others });
+    onChange({ ...value, principleIds: on ? [...others, principleId] : others });
   }
 
   return (
@@ -52,7 +135,7 @@ export function NewDecision({ choices, userId }: { choices: Choice[]; userId: st
           <Input
             id={`${id}-title`}
             value={value.title}
-            onChange={(event) => draft.change({ ...value, title: event.target.value })}
+            onChange={(event) => onChange({ ...value, title: event.target.value })}
             maxLength={300}
           />
         </Field>
@@ -63,7 +146,7 @@ export function NewDecision({ choices, userId }: { choices: Choice[]; userId: st
             variant="outline"
             spacing={0}
             value={[value.kind]}
-            onValueChange={([kind]) => kind && draft.change({ ...value, kind: kind as DecisionKind })}
+            onValueChange={([kind]) => kind && onChange({ ...value, kind: kind as DecisionKind })}
           >
             {Object.entries(kinds).map(([kind, label]) => (
               <ToggleGroupItem key={kind} value={kind} className="max-md:h-11">
@@ -77,7 +160,7 @@ export function NewDecision({ choices, userId }: { choices: Choice[]; userId: st
           <Textarea
             id={`${id}-note`}
             value={value.note}
-            onChange={(event) => draft.change({ ...value, note: event.target.value })}
+            onChange={(event) => onChange({ ...value, note: event.target.value })}
             maxLength={10000}
             rows={3}
           />
@@ -105,15 +188,7 @@ export function NewDecision({ choices, userId }: { choices: Choice[]; userId: st
           label="Save decision"
           saving={saving}
           problem={problem}
-          onSave={() =>
-            save(
-              () => recordDecision({ ...value, principleIds: picked.map(({ principle }) => principle.id) }),
-              (decisionId) => {
-                draft.sent(value);
-                router.push(`/decisions/${decisionId}`);
-              },
-            )
-          }
+          onSave={() => onSave({ ...value, principleIds: picked.map(({ principle }) => principle.id) })}
         />
       </div>
     </div>

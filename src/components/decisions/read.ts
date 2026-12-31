@@ -1,7 +1,10 @@
 import { placeNames } from "@/components/principles/place";
+import { readContradictions } from "@/components/principles/read";
+import { readPrinciples, readSpine } from "@/lib/data/queries";
 import type { Decision, PrincipleBasis, Spine } from "@/lib/data/types";
 import type { Client } from "@/lib/supabase/server";
 
+import type { Choice } from "./new-decision";
 import type { Under } from "./principles-under";
 
 /** One decision with its principles as they stand now, or null when there is no such decision. */
@@ -46,4 +49,18 @@ export async function readDecision(supabase: Client, spine: Spine, id: string) {
     relied: under.filter(({ wasMissing }) => !wasMissing),
     missing: under.filter(({ wasMissing }) => wasMissing),
   };
+}
+
+/** Every principle a decision could rely on, with what each rests on and what contradicts it. */
+export async function readChoices(supabase: Client): Promise<Choice[]> {
+  const [principles, spine, contradictions] = await Promise.all([
+    readPrinciples(supabase),
+    readSpine(supabase),
+    readContradictions(supabase),
+  ]);
+  return principles.map((principle) => ({
+    principle,
+    place: placeNames(spine, principle),
+    contradictedBy: contradictions[principle.id] ?? [],
+  }));
 }

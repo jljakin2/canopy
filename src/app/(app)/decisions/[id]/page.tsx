@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -9,6 +10,7 @@ import { readDecision } from "@/components/decisions/read";
 import { kinds } from "@/components/decisions/words";
 import { DeleteMenu } from "@/components/principles/delete-menu";
 import { Page, PageBody, PageSection, PageSkeleton } from "@/components/shell/page";
+import { buttonVariants } from "@/components/ui/button";
 import { isId } from "@/lib/data/ids";
 import { readSpine } from "@/lib/data/queries";
 import { formatDate } from "@/lib/dates";
@@ -40,14 +42,21 @@ async function Decision({ params }: Pick<PageProps<"/decisions/[id]">, "params">
       titleInBar={false}
       parent={{ href: "/decisions", label: "Decisions" }}
       actions={
-        <DeleteMenu
-          thing="decision"
-          goes={`Its note, its outcome and what you wrote about it are deleted. The principles stay, with their changes.${
-            missing.length > 0 ? " A principle written because of it will no longer say so." : ""
-          } This cannot be undone.`}
-          remove={deleteDecision.bind(null, id)}
-          back="/decisions"
-        />
+        <>
+          {decision.outcome === "open" && (
+            <Link href={`/decisions/${id}/edit`} className={buttonVariants({ variant: "outline", size: "tap" })}>
+              Edit
+            </Link>
+          )}
+          <DeleteMenu
+            thing="decision"
+            goes={`Its note, its outcome and what you wrote about it are deleted. The principles stay, with their changes.${
+              missing.length > 0 ? " A principle written because of it will no longer say so." : ""
+            } This cannot be undone.`}
+            remove={deleteDecision.bind(null, id)}
+            back="/decisions"
+          />
+        </>
       }
     >
       <PageBody>

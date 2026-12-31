@@ -10,7 +10,7 @@ import type { Result } from "@/lib/data/types";
 
 import { attempt, focusField, readDraft, useDraft, writeDraft } from "./drafts";
 
-type Unsaved = { name: string; error: string };
+type Unsaved = { id: string; name: string; error: string };
 
 const parse = (list: string | null): Unsaved[] => (list ? JSON.parse(list) : []);
 
@@ -32,7 +32,8 @@ export function AddInline({
   label: string;
   hint?: string;
   example?: string;
-  add: (name: string) => Promise<Result>;
+  /** The id stays the same when a name is sent again. */
+  add: (name: string, id: string) => Promise<Result>;
 }) {
   const [draft, setDraft] = useDraft(draftKey);
   const unsavedKey = `${draftKey}:unsaved`;
@@ -52,12 +53,12 @@ export function AddInline({
     }
   }, [settled]);
 
-  function send(name: string) {
+  function send(name: string, nameId: string) {
     startTransition(async () => {
       showSending(name);
-      const result = await attempt(() => add(name));
+      const result = await attempt(() => add(name, nameId));
       if (result.ok) return;
-      writeDraft(unsavedKey, JSON.stringify([...parse(readDraft(unsavedKey)), { name, error: result.error }]));
+      writeDraft(unsavedKey, JSON.stringify([...parse(readDraft(unsavedKey)), { id: nameId, name, error: result.error }]));
     });
   }
 
@@ -70,7 +71,7 @@ export function AddInline({
     const name = draft?.trim();
     if (!name) return;
     setDraft("");
-    send(name);
+    send(name, crypto.randomUUID());
   }
 
   return (
@@ -80,8 +81,8 @@ export function AddInline({
           {name}
         </p>
       ))}
-      {unsaved.map(({ name, error }, index) => (
-        <div key={index} className="flex flex-col gap-step-2 text-ui">
+      {unsaved.map(({ id: nameId, name, error }, index) => (
+        <div key={nameId} className="flex flex-col gap-step-2 text-ui">
           <p className="wrap-anywhere">{name}</p>
           <p role="alert" className="text-pretty text-destructive">
             {error}
@@ -92,7 +93,7 @@ export function AddInline({
               size="sm"
               onClick={() => {
                 discard(index);
-                send(name);
+                send(name, nameId);
               }}
             >
               Try again

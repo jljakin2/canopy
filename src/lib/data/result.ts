@@ -9,6 +9,12 @@ export function saved<T>(value: T): Result<T> {
   return { ok: true, value };
 }
 
+export const alreadySaved: Result<never> = {
+  ok: false,
+  error: "This was already saved, with something different in it. Reload to see what was saved.",
+  earlier: true,
+};
+
 /** A write the database refused, in words for the person. `refused` is what to say when a rule stopped it. */
 export function failed(error: PostgrestError, refused = "That didn't save. Check what you wrote and try again."): Result<never> {
   if (error.code === "PT409") {
@@ -17,7 +23,7 @@ export function failed(error: PostgrestError, refused = "That didn't save. Check
   if (error.code === "PT404") return { ok: false, error: "This is no longer here. It may have been deleted." };
   // The same id or question, already written with something else in it.
   if (error.code === "PT412") {
-    return { ok: false, error: "This was already saved, with something different in it. Reload to see what was saved." };
+    return alreadySaved;
   }
   // It points at a row that is gone. Deleting a row that others point at has the same code, and is `refused`.
   if (error.code === "23503" && !error.details?.includes("still referenced")) {

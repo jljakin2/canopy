@@ -3,6 +3,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { useCallback, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 
+import { noAnswer } from "@/lib/data/no-answer";
 import type { Result } from "@/lib/data/types";
 
 // Words being written are kept in the browser until they are saved, so a
@@ -47,6 +48,18 @@ function write(key: string, value: string | null) {
   for (const listener of listeners) listener();
 }
 
+/** `id` is for the thing being written, so that sending it again after a lost answer never makes a second one. */
+type Kept<T> = { id: string; value: T };
+
+const keptAt = <T,>(key: string) => {
+  const raw = read(key);
+  return raw === null ? null : (JSON.parse(raw) as Kept<T>);
+};
+
+function keep<T>(key: string, value: T, id = keptAt<T>(key)?.id ?? crypto.randomUUID()) {
+  write(key, JSON.stringify({ id, value }));
+}
+
 /** `name` must hold an id only this person has, such as their own or a row's. */
 export function useDraft<T>(name: string, initial: T) {
   const key = `canopy-draft:${name}`;
@@ -55,19 +68,25 @@ export function useDraft<T>(name: string, initial: T) {
     () => read(key),
     () => null,
   );
-  const kept = useMemo(() => (raw === null ? null : (JSON.parse(raw) as T)), [raw]);
-  const change = useCallback((value: T) => write(key, JSON.stringify(value)), [key]);
+  const kept = useMemo(() => (raw === null ? null : (JSON.parse(raw) as Kept<T>)), [raw]);
+  const change = useCallback((value: T) => keep(key, value), [key]);
   const clear = useCallback(() => write(key, null), [key]);
-  /** Clears what was saved, unless more has been typed since it was sent. */
+  /** Gives the words a new id, once the old one is known to be used. */
+  const renew = () => {
+    const now = keptAt<T>(key);
+    if (now) keep(key, now.value, crypto.randomUUID());
+  };
+  /** Clears what was saved. More typed since it was sent stays, as something new. */
   const sent = (value: T) => {
-    if (read(key) === JSON.stringify(value)) clear();
+    if (JSON.stringify(keptAt<T>(key)?.value) === JSON.stringify(value)) clear();
+    else renew();
   };
   /** Changes the draft as it is now, for use after a wait. */
   const revise = (next: (value: T) => T) => {
-    const now = read(key);
-    if (now !== null) change(next(JSON.parse(now) as T));
+    const now = keptAt<T>(key);
+    if (now) change(next(now.value));
   };
-  return { value: kept ?? initial, started: kept !== null, change, clear, sent, revise };
+  return { value: kept?.value ?? initial, id: kept?.id, started: kept !== null, change, clear, renew, sent, revise };
 }
 
 /** False on the server and for the first paint, before drafts can be read. */
@@ -79,24 +98,20 @@ export function useInBrowser() {
   );
 }
 
-const notSaved = "Not saved. Check your connection and try again.";
-/** For a write that makes something new, where trying again could make it twice. */
-export const maybeSaved = "The connection dropped, so this may or may not have saved. Check the list before you try again.";
-
-/** Runs a write and holds what went wrong. `lost` is what to say when no answer came back. */
-export function useSave(lost = notSaved) {
+/** Runs a write and holds what went wrong, a lost connection included. `earlier` is for a refusal that says so. */
+export function useSave() {
   const [saving, start] = useTransition();
-  const [problem, setProblem] = useState<string | null>(null);
-  const save = <T,>(write: () => Promise<Result<T>>, then?: (value: T) => void) => {
+  const [problem, setProblem] = useState<React.ReactNode>(null);
+  const save = <T,>(write: () => Promise<Result<T>>, then?: (value: T) => void, earlier?: () => React.ReactNode) => {
     setProblem(null);
     start(async () => {
       try {
         const result = await write();
         if (result.ok) then?.(result.value);
-        else setProblem(result.error);
+        else setProblem((result.earlier && earlier?.()) || result.error);
       } catch (error) {
         unstable_rethrow(error);
-        setProblem(lost);
+        setProblem(noAnswer);
       }
     });
   };

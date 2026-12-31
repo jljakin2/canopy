@@ -44,7 +44,7 @@ async function Principle({ params }: Pick<PageProps<"/principles/[id]">, "params
   const place = placeNames(spine, principle);
   const customers = distinct(supports.map(({ piece }) => piece.account_name));
   const heardIn = distinct(supports.map(({ piece }) => spine.find((icp) => icp.id === piece.icp_id)?.name ?? null));
-  const kept = held.length > 0 || decisions.length > 0 || turns.length > 1;
+  const kept = held.length > 0 || decisions.length > 0;
 
   return (
     <Page
@@ -54,10 +54,10 @@ async function Principle({ params }: Pick<PageProps<"/principles/[id]">, "params
       actions={
         <DeleteMenu
           thing="principle"
-          goes="Nothing rests on it and no decision relies on it. This cannot be undone."
+          goes={`${turns.length > 1 ? "How it changed is deleted with it. " : ""}No evidence and no decision points at it. This cannot be undone.`}
           kept={
             kept
-              ? "It has evidence, a decision or a history of changes, and deleting it would lose that thinking. If it is wrong, reword it and say why."
+              ? "Evidence or a decision points at it, and deleting it would lose that thinking. If it is wrong, reword it and say why."
               : undefined
           }
           remove={deletePrinciple.bind(null, id)}

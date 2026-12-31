@@ -3,6 +3,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { useCallback, useSyncExternalStore } from "react";
 
+import { noAnswer } from "@/lib/data/no-answer";
 import type { Result } from "@/lib/data/types";
 
 // What someone is typing, kept in the tab until it is saved, so a reload or a
@@ -45,7 +46,7 @@ export function focusField(field: HTMLInputElement | HTMLTextAreaElement | null)
 /** A write whose lost connection is an answer like any other. */
 export async function attempt<T>(
   write: () => Promise<Result<T>>,
-  lost = "That didn't save. Check your connection and try again.",
+  lost = noAnswer,
 ): Promise<Result<T>> {
   try {
     return await write();

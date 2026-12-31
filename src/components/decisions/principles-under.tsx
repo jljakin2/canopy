@@ -119,7 +119,7 @@ export function WriteMissing({ decisionId, spine }: { decisionId: string; spine:
         spine={spine}
         name={name}
         label="Save principle"
-        write={(draft) => writeMissingPrinciple(decisionId, draft)}
+        write={(draft, id) => writeMissingPrinciple(decisionId, draft, id)}
         onSaved={() => setOpen(false)}
         onClose={() => setOpen(false)}
       />

@@ -4,6 +4,7 @@ import { PlusIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 
+import { SavedEarlier } from "@/components/shell/saved-earlier";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,18 +22,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { createIcp } from "./actions";
 import { attempt, useDraft } from "./drafts";
 
-type Written = { name: string; description: string };
+/** `id` is for the new ICP, kept with the words so that saving twice never makes two. */
+type Written = { id?: string; name: string; description: string };
 const blank: Written = { name: "", description: "" };
 
 /** Writes an ICP down and opens it. */
 export function IcpForm({ workspaceId }: { workspaceId: string }) {
   const router = useRouter();
   const [text, setText] = useDraft(`new-icp:${workspaceId}`);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<React.ReactNode>(null);
   const [saving, startSaving] = useTransition();
   const id = useId();
   const written: Written = text ? JSON.parse(text) : blank;
-  const write = (change: Partial<Written>) => setText(JSON.stringify({ ...written, ...change }));
+  const write = (change: Partial<Written>) => setText(JSON.stringify({ id: crypto.randomUUID(), ...written, ...change }));
 
   return (
     <form
@@ -42,7 +44,11 @@ export function IcpForm({ workspaceId }: { workspaceId: string }) {
           setError(null);
           const result = await attempt(() => createIcp(written));
           startSaving(() => {
-            if (!result.ok) return setError(result.error);
+            if (!result.ok) {
+              if (!result.earlier) return setError(result.error);
+              write({ id: crypto.randomUUID() });
+              return setError(<SavedEarlier href={`/customers/${written.id}`} />);
+            }
             setText(null);
             router.push(`/customers/${result.value}`);
           });

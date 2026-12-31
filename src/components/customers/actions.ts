@@ -1,8 +1,9 @@
 "use server";
 
+import type { PostgrestError } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 
-import { failed, saved } from "@/lib/data/result";
+import { alreadySaved, failed, saved } from "@/lib/data/result";
 import type { Result } from "@/lib/data/types";
 import { signedIn } from "@/lib/supabase/signed-in";
 
@@ -16,65 +17,78 @@ const unnamed: Result<never> = { ok: false, error: "Write a name first." };
 /** A name is one line, however it was pasted. */
 const oneLine = (name: string) => name.trim().replace(/\s+/g, " ");
 
+// `id` is made in the browser and sent again when an answer was lost, so a name
+// that was in fact saved is not saved twice.
+
 /** Returns the new ICP's id. */
-export async function createIcp(input: { name: string; description: string }): Promise<Result<string>> {
+export async function createIcp(input: { id?: string; name: string; description: string }): Promise<Result<string>> {
   const { supabase, workspaceId } = await signedIn();
   const name = oneLine(input.name);
   if (!name) return unnamed;
+  const description = input.description.trim();
   const { data, error } = await supabase
     .from("icps")
-    .insert({ workspace_id: workspaceId, name, description: input.description.trim() })
+    .insert({ id: input.id, workspace_id: workspaceId, name, description })
     .select("id")
     .single();
+  if (error?.code === "23505" && input.id) {
+    const { data: earlier } = await supabase.from("icps").select("name, description").eq("id", input.id).maybeSingle();
+    return earlier?.name === name && earlier.description === description ? saved(input.id) : alreadySaved;
+  }
   return error ? failed(error, tooLong) : saved(data.id);
 }
 
-export async function addPerson(icpId: string, typed: string): Promise<Result> {
-  const { supabase, workspaceId } = await signedIn();
-  const name = oneLine(typed);
-  if (!name) return unnamed;
-  const { error } = await supabase.from("people").insert({ workspace_id: workspaceId, icp_id: icpId, name });
-  return error ? failed(error, tooLong) : saved(undefined);
-}
+/** An added name is never edited before it is sent again, so an id already there is the same name. */
+const added = (error: PostgrestError | null): Result =>
+  error && error.code !== "23505" ? failed(error, tooLong) : saved(undefined);
 
-export async function addJourney(icpId: string, typed: string): Promise<Result> {
-  const { supabase, workspaceId } = await signedIn();
-  const name = oneLine(typed);
-  if (!name) return unnamed;
-  const last = await supabase
-    .from("journeys")
+/** One after the last in a list. */
+async function nextPosition(table: "people" | "journeys" | "steps", within: { icp_id: string } | { journey_id: string }) {
+  const { supabase } = await signedIn();
+  const { data, error } = await supabase
+    .from(table)
     .select("position")
-    .eq("icp_id", icpId)
+    .match(within)
     .order("position", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (last.error) return failed(last.error);
+  return { position: (data?.position ?? 0) + 1, error };
+}
+
+export async function addPerson(id: string, icpId: string, typed: string): Promise<Result> {
+  const { supabase, workspaceId } = await signedIn();
+  const name = oneLine(typed);
+  if (!name) return unnamed;
+  const next = await nextPosition("people", { icp_id: icpId });
+  if (next.error) return failed(next.error);
+  const { error } = await supabase
+    .from("people")
+    .insert({ id, workspace_id: workspaceId, icp_id: icpId, name, position: next.position });
+  return added(error);
+}
+
+export async function addJourney(id: string, icpId: string, typed: string): Promise<Result> {
+  const { supabase, workspaceId } = await signedIn();
+  const name = oneLine(typed);
+  if (!name) return unnamed;
+  const next = await nextPosition("journeys", { icp_id: icpId });
+  if (next.error) return failed(next.error);
   const { error } = await supabase
     .from("journeys")
-    .insert({ workspace_id: workspaceId, icp_id: icpId, name, position: (last.data?.position ?? 0) + 1 });
-  return error ? failed(error, tooLong) : saved(undefined);
+    .insert({ id, workspace_id: workspaceId, icp_id: icpId, name, position: next.position });
+  return added(error);
 }
 
-export async function addStep(icpId: string, journeyId: string, typed: string): Promise<Result> {
+export async function addStep(id: string, icpId: string, journeyId: string, typed: string): Promise<Result> {
   const { supabase, workspaceId } = await signedIn();
   const name = oneLine(typed);
   if (!name) return unnamed;
-  const last = await supabase
+  const next = await nextPosition("steps", { journey_id: journeyId });
+  if (next.error) return failed(next.error);
+  const { error } = await supabase
     .from("steps")
-    .select("position")
-    .eq("journey_id", journeyId)
-    .order("position", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (last.error) return failed(last.error);
-  const { error } = await supabase.from("steps").insert({
-    workspace_id: workspaceId,
-    icp_id: icpId,
-    journey_id: journeyId,
-    name,
-    position: (last.data?.position ?? 0) + 1,
-  });
-  return error ? failed(error, tooLong) : saved(undefined);
+    .insert({ id, workspace_id: workspaceId, icp_id: icpId, journey_id: journeyId, name, position: next.position });
+  return added(error);
 }
 
 export async function rename(
@@ -102,12 +116,12 @@ export async function describe(table: "icps" | "people", id: string, typed: stri
   return data ? saved(undefined) : gone;
 }
 
-/** Puts an ICP's journeys in this order. */
-export async function orderJourneys(icpId: string, journeyIds: string[]): Promise<Result> {
+/** Puts an ICP's people or journeys in this order. */
+export async function order(table: "people" | "journeys", icpId: string, ids: string[]): Promise<Result> {
   const { supabase } = await signedIn();
   const writes = await Promise.all(
-    journeyIds.map((id, index) =>
-      supabase.from("journeys").update({ position: index + 1 }).eq("id", id).eq("icp_id", icpId),
+    ids.map((id, index) =>
+      supabase.from(table).update({ position: index + 1 }).eq("id", id).eq("icp_id", icpId),
     ),
   );
   const error = writes.find((write) => write.error)?.error;

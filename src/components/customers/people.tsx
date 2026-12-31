@@ -2,18 +2,21 @@
 
 import type { PrincipleBasis, Spine } from "@/lib/data/types";
 
-import { addPerson, describe, remove, rename } from "./actions";
+import { addPerson, describe, order, remove, rename } from "./actions";
 import { AddInline } from "./add-inline";
 import { AddPrinciple } from "./add-principle";
 import { EditInPlace, nameKey, startEditing } from "./edit-in-place";
 import { ItemMenu } from "./item-menu";
 import { PrincipleList } from "./principle-list";
 import { Section } from "./section";
+import { useOrder } from "./use-order";
 
 /** What is true whatever step anyone is on: of the whole company, then of each person all day. */
 export function People({ icp, principles }: { icp: Spine[number]; principles: PrincipleBasis[] }) {
+  const { shown, moves, announcement } = useOrder(icp.people, (ids) => order("people", icp.id, ids));
   return (
     <Section title="Who they are">
+      {announcement}
       <ul className="grid gap-x-step-5 gap-y-step-6 md:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]">
         <li id="company" className="flex scroll-mt-step-5 flex-col gap-step-3">
           <div className="flex min-h-7 items-center max-md:min-h-11">
@@ -22,7 +25,7 @@ export function People({ icp, principles }: { icp: Spine[number]; principles: Pr
           <PrincipleList icp={icp} principles={principles} at={{ personId: null, stepId: null }} />
           <AddPrinciple icp={icp} at="the whole company" />
         </li>
-        {icp.people.map((person) => (
+        {shown.map((person, index) => (
           <li key={person.id} id={person.id} className="flex min-w-0 scroll-mt-step-5 flex-col gap-step-3">
             <div className="flex flex-col">
               <div className="flex items-start gap-step-3">
@@ -38,6 +41,7 @@ export function People({ icp, principles }: { icp: Spine[number]; principles: Pr
                   name={person.name}
                   noun="person"
                   rename={() => startEditing(nameKey(person.id), person.name)}
+                  moves={moves(index, "Move earlier", "Move later")}
                   goesWithIt="Principles, quotes and notes about them are kept, but no longer say who they are about."
                   remove={() => remove("people", person.id)}
                 />
@@ -63,7 +67,7 @@ export function People({ icp, principles }: { icp: Spine[number]; principles: Pr
             label="Who works there?"
             hint={icp.people.length === 0 ? "Someone with their own day. A role is enough." : undefined}
             example="Yard worker"
-            add={(name) => addPerson(icp.id, name)}
+            add={(name, id) => addPerson(id, icp.id, name)}
           />
         </li>
       </ul>

@@ -1,7 +1,7 @@
 "use client";
 
 import { EllipsisIcon } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import {
   AlertDialog,
@@ -50,10 +50,22 @@ export function ItemMenu({
   const [error, setError] = useState<string | null>(null);
   const [deleting, startDeleting] = useTransition();
   const renaming = useRef(false);
+  const place = useRef<HTMLDivElement>(null);
+  // What follows this in its list: the next one, or the button that adds one.
+  const following = useRef<Element | null>(null);
+
+  // Deleting takes the menu away with the focus in it, so the focus goes on to what follows.
+  useEffect(
+    () => () => {
+      const next = following.current;
+      requestAnimationFrame(() => next?.querySelector("button")?.focus());
+    },
+    [],
+  );
 
   return (
     <>
-      <div className="text-muted-foreground">
+      <div ref={place} className="text-muted-foreground">
         <DropdownMenu>
           <DropdownMenuTrigger
             render={<Button variant="ghost" size="icon-sm" className="max-md:-my-step-2 max-md:size-11" aria-label={`Options for ${name}`} />}
@@ -119,7 +131,8 @@ export function ItemMenu({
                   startDeleting(async () => {
                     setError(null);
                     const result = await attempt(remove, "Nothing was deleted. Check your connection and try again.");
-                    if (!result.ok) startDeleting(() => setError(result.error));
+                    if (!result.ok) return startDeleting(() => setError(result.error));
+                    following.current = place.current?.closest("li, section")?.nextElementSibling ?? null;
                   })
                 }
               >

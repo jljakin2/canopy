@@ -12,7 +12,7 @@ export function SaveRow({
 }: {
   label: string;
   saving: boolean;
-  problem: string | null;
+  problem: React.ReactNode;
   onSave: () => void;
   onClose?: () => void;
 }) {

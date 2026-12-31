@@ -55,4 +55,11 @@ export type PrincipleBasis = Filled<
 /** Every ICP with its people and its journeys, each with its steps in order. */
 export type Spine = (Icp & { people: Person[]; journeys: (Journey & { steps: Step[] })[] })[];
 
-export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
+export type Result<T = undefined> =
+  | { ok: true; value: T }
+  | {
+      ok: false;
+      error: string;
+      /** The same id was saved before, with something different in it. */
+      earlier?: true;
+    };

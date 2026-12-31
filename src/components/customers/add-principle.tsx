@@ -3,6 +3,7 @@
 import { PlusIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 
+import { SavedEarlier } from "@/components/shell/saved-earlier";
 import { PrincipleFields } from "@/components/spine/principle-fields";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +24,9 @@ import { createPrinciple } from "@/lib/data/writes";
 
 import { attempt, useDraft } from "./drafts";
 
+/** `id` is for the new principle, kept with the words so that saving twice never makes two. */
+type Written = PrincipleDraft & { id?: string };
+
 /** Writes a principle with its place already filled in. Closing keeps what was written for next time. */
 export function AddPrinciple({
   icp,
@@ -38,9 +42,9 @@ export function AddPrinciple({
 }) {
   const [text, setText] = useDraft(`principle:${stepId ?? personId ?? icp.id}`);
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<React.ReactNode>(null);
   const [saving, startSaving] = useTransition();
-  const draft: PrincipleDraft = text ? JSON.parse(text) : { ...emptyDraft, icpId: icp.id, personId, stepId };
+  const draft: Written = text ? JSON.parse(text) : { ...emptyDraft, icpId: icp.id, personId, stepId };
   const action = draft.statement.trim() ? "Finish principle" : "Add principle";
 
   return (
@@ -71,9 +75,13 @@ export function AddPrinciple({
             event.preventDefault();
             startSaving(async () => {
               setError(null);
-              const result = await attempt(() => createPrinciple(draft));
+              const result = await attempt(() => createPrinciple(draft, draft.id));
               startSaving(() => {
-                if (!result.ok) return setError(result.error);
+                if (!result.ok) {
+                  if (!result.earlier) return setError(result.error);
+                  setText(JSON.stringify({ ...draft, id: crypto.randomUUID() }));
+                  return setError(<SavedEarlier href={`/principles/${draft.id}`} />);
+                }
                 setText(null);
                 setOpen(false);
               });
@@ -81,7 +89,7 @@ export function AddPrinciple({
           }}
         >
           <fieldset disabled={saving}>
-            <PrincipleFields spine={[icp]} value={draft} onChange={(next) => setText(JSON.stringify(next))} />
+            <PrincipleFields spine={[icp]} value={draft} onChange={(next) => setText(JSON.stringify({ id: crypto.randomUUID(), ...next }))} />
           </fieldset>
           {error && <FieldError>{error}</FieldError>}
           <DialogFooter>
