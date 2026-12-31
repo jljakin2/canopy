@@ -34,6 +34,7 @@ const principleTooLong =
 
 /** Raw input. An observation or a usage fact also becomes one piece, ready for Review. Returns the source's id. */
 export async function createSource(input: {
+  /** A new id made by the browser, so that a save sent again is refused and not doubled. */
   id?: string;
   kind: SourceKind;
   title: string;
@@ -109,6 +110,7 @@ export async function keepQuote(input: {
       earlier?.source_id === input.sourceId && earlier.start_at === input.startAt && earlier.end_at === input.endAt;
     return same && input.id ? saved(input.id) : { ok: false, error: "You have already kept these words." };
   }
+  if (error?.code === "23503") return { ok: false, error: "Those words weren't kept: this interview has been deleted." };
   if (error) return failed(error, "Those words weren't kept: they don't match the transcript. Select them again.");
   return saved(data.id);
 }
