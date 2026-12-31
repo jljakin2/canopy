@@ -78,10 +78,11 @@ export function Panes({ children }: { children: React.ReactNode }) {
   return <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">{children}</div>;
 }
 
+const sideWidth = "lg:w-96 lg:shrink-0 2xl:w-120";
 const paneWidths = {
   list: "border-b lg:w-80 lg:shrink-0 lg:border-e lg:border-b-0",
   main: "lg:min-w-0 lg:flex-1",
-  side: "border-t lg:w-96 lg:shrink-0 lg:border-s lg:border-t-0 2xl:w-120",
+  side: cn("border-t lg:border-s lg:border-t-0", sideWidth),
 };
 
 /** One region of Panes. `list` for a queue, `main` for the thing itself, `side` for what goes with it. */
@@ -103,6 +104,11 @@ export function Pane({
       {children}
     </section>
   );
+}
+
+/** The width of a side pane with nothing in it: plain margin, so that what is beside it stays still when the pane comes and goes. */
+export function SideMargin({ className }: { className?: string }) {
+  return <div aria-hidden="true" className={cn("max-lg:hidden", sideWidth, className)} />;
 }
 
 /** A named part of a page. */

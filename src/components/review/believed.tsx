@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { BelievedPrinciple, Nearness } from "@/lib/review/queries";
 import { Basis } from "@/components/evidence/basis";
@@ -31,12 +31,27 @@ export function Believed({
   loaded: Loading<BelievedPrinciple[]>;
   /** Given when an answer needs one of these picked here. */
   choice?: { chosenId: string | undefined; choose: (principleId: string) => void };
-  /** Whether what a principle rests on waits to be opened, where the page is narrow. */
+  /** Where the page is narrow: what a principle rests on waits to be opened, and once one is picked the rest fold away. */
   brief?: boolean;
 }) {
+  const list = useRef<HTMLDivElement>(null);
+  const byArrow = useRef(false);
+  const [openedAt, setOpenedAt] = useState<string>();
+  const all = loaded.state === "loaded" ? loaded.value : [];
+  const picked = all.some(({ principle }) => principle.id === choice?.chosenId) ? choice?.chosenId : undefined;
+  const folded = brief && picked !== undefined && openedAt !== picked;
+
+  // A pick can be made by its key, from anywhere. Coming back to one already made moves nothing.
+  const last = useRef(choice?.chosenId);
+  useEffect(() => {
+    if (!picked || last.current === picked) return;
+    last.current = picked;
+    list.current?.querySelector("[data-picked]")?.scrollIntoView({ block: "nearest" });
+  }, [picked]);
+
   return (
-    <section aria-label="What we already believed" className="flex flex-col gap-step-5">
-      <h2 className="text-ui font-medium text-balance">What we already believed</h2>
+    <section aria-label="What we already believed" className="flex flex-col">
+      <h2 className="pb-step-5 text-ui font-medium text-balance">What we already believed</h2>
       {loaded.state === "loading" && (
         <div aria-busy="true" className="flex flex-col gap-step-3">
           <Skeleton className="h-4 w-full" />
@@ -54,29 +69,59 @@ export function Believed({
       {loaded.state === "loaded" && loaded.value.length === 0 && (
         <p className="text-ui text-pretty text-muted-foreground">Nothing is written down about this customer yet.</p>
       )}
-      {loaded.state === "loaded" &&
-        groups.map(({ nearness, title }) => {
-          const near = loaded.value.filter((each) => each.nearness === nearness);
-          if (near.length === 0) return null;
-          return (
-            <section key={nearness} className="flex flex-col gap-step-2 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
-              <h3 className="text-caption text-muted-foreground">{title}</h3>
-              <ul className="flex flex-col">
-                {near.map((each) => (
-                  <PrincipleRow
-                    key={each.principle.id}
-                    {...each}
-                    letter={letters[loaded.value.indexOf(each)]}
-                    brief={brief}
-                    choosing={choice !== undefined}
-                    chosen={choice?.chosenId === each.principle.id}
-                    onChoose={() => choice?.choose(each.principle.id)}
-                  />
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+      {all.length > 0 && (
+        // The groups and rows below have no box of their own, so that a picked row can stay in view past the end of its group.
+        <div
+          ref={list}
+          onKeyDown={(event) => {
+            byArrow.current = event.key.startsWith("Arrow");
+          }}
+          onKeyUp={() => {
+            byArrow.current = false;
+          }}
+          className="flex flex-col motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200"
+        >
+          {groups.map(({ nearness, title }) => {
+            const near = all.filter((each) => each.nearness === nearness && (!folded || each.principle.id === picked));
+            if (near.length === 0) return null;
+            return (
+              <section key={nearness} className="contents">
+                <h3 className={cn("pb-step-2 text-caption text-muted-foreground", !folded && near[0] !== all[0] && "pt-step-4")}>{title}</h3>
+                <ul className="contents">
+                  {near.map((each) => (
+                    <PrincipleRow
+                      key={each.principle.id}
+                      {...each}
+                      letter={letters[all.indexOf(each)]}
+                      brief={brief}
+                      choosing={choice !== undefined}
+                      chosen={picked === each.principle.id}
+                      onChoose={() => {
+                        // Arrow keys pick each one on the way to the next, so the rest must stay.
+                        setOpenedAt(byArrow.current ? each.principle.id : undefined);
+                        choice?.choose(each.principle.id);
+                      }}
+                    />
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+          {folded && all.length > 1 && (
+            <Button
+              variant="ghost"
+              size="tap"
+              className="-ms-step-3 self-start"
+              onClick={() => {
+                setOpenedAt(picked);
+                list.current?.querySelector<HTMLElement>("[data-picked] input")?.focus();
+              }}
+            >
+              Pick another
+            </Button>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -91,13 +136,21 @@ function PrincipleRow({
   onChoose,
 }: BelievedPrinciple & { letter: string | undefined; brief: boolean; choosing: boolean; chosen: boolean; onChoose: () => void }) {
   const [all, setAll] = useState(false);
-  const shown = all ? evidence : evidence.slice(0, brief ? 0 : 2);
+  // While one is being picked they are all kept short, so that as many as possible can be seen at once.
+  const short = brief || choosing;
+  // What speaks against it now comes first and is never the part left out.
+  const against = evidence.filter(({ bearing }) => bearing === "contradicts");
+  const ordered = [...against, ...evidence.filter(({ bearing }) => bearing !== "contradicts")];
+  const shown = all ? ordered : ordered.slice(0, short ? 0 : Math.max(2, against.length));
   return (
-    <li className="flex flex-col gap-step-3 border-t py-step-4">
+    <li className="contents">
       <label
+        data-picked={chosen || undefined}
         className={cn(
-          "relative flex items-baseline gap-step-3 rounded-lg transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-          choosing && "-mx-step-2 cursor-pointer px-step-2 py-step-2 hover:bg-muted/50 has-checked:bg-muted/50",
+          "relative flex items-baseline gap-step-3 border-t py-step-3 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+          choosing && "-mx-step-3 cursor-pointer px-step-3 transition-colors hover:bg-muted/50",
+          chosen && "rounded-lg border bg-card hover:bg-card",
+          chosen && !brief && "sticky inset-y-0 z-10",
         )}
       >
         {choosing && (
@@ -118,28 +171,32 @@ function PrincipleRow({
           <Basis principle={principle} />
         </span>
       </label>
-      {shown.length > 0 && (
-        <ul className="flex flex-col gap-step-4 border-s ps-step-4">
-          {shown.map((piece) => (
-            <li key={piece.id} className="flex flex-col gap-step-1">
-              {piece.bearing === "contradicts" && <span className="text-caption font-medium">Contradicts it</span>}
-              <Evidence
-                kind={piece.kind}
-                text={piece.text}
-                speaker={piece.speaker}
-                account={piece.account_name}
-                happenedOn={piece.happened_on}
-                source={{ id: piece.source_id, title: piece.source_title }}
-                pieceId={piece.id}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-      {evidence.length > shown.length && (
-        <Button variant="ghost" size={brief ? "tap" : "sm"} className="-ms-step-3 self-start" onClick={() => setAll(true)}>
-          {brief ? "Show what it rests on" : `Show ${evidence.length - shown.length} more`}
-        </Button>
+      {evidence.length > 0 && (
+        <div className={cn("flex flex-col gap-step-3 pb-step-3", choosing && "ps-step-5", short && "pb-step-2")}>
+          {shown.length > 0 && (
+            <ul className="flex flex-col gap-step-4 border-s ps-step-4">
+              {shown.map((piece) => (
+                <li key={piece.id} className="flex flex-col gap-step-1">
+                  {piece.bearing === "contradicts" && <span className="text-caption font-medium">Contradicts it</span>}
+                  <Evidence
+                    kind={piece.kind}
+                    text={piece.text}
+                    speaker={piece.speaker}
+                    account={piece.account_name}
+                    happenedOn={piece.happened_on}
+                    source={{ id: piece.source_id, title: piece.source_title }}
+                    pieceId={piece.id}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          {evidence.length > shown.length && (
+            <Button variant="ghost" size={brief ? "tap" : "sm"} className="-ms-step-3 self-start" onClick={() => setAll(true)}>
+              {short ? "Show what it rests on" : `Show ${evidence.length - shown.length} more`}
+            </Button>
+          )}
+        </div>
       )}
     </li>
   );

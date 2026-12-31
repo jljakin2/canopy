@@ -247,9 +247,9 @@ export async function resolveRequest(input: {
   pieceId: string;
   really: string;
   shownBy: string;
-  title?: string;
-  /** YYYY-MM-DD. Today when left out. */
-  happenedOn?: string;
+  title: string;
+  /** YYYY-MM-DD. */
+  happenedOn: string;
 }): Promise<Result<string>> {
   const { supabase } = await signedIn();
   if (!input.really.trim() || !input.shownBy.trim()) {
@@ -257,12 +257,22 @@ export async function resolveRequest(input: {
   }
   const { data, error } = await supabase.rpc("resolve_request", {
     p_piece: input.pieceId,
-    p_title: given(input.title) ?? "What was behind a request",
+    p_title: input.title,
     p_really: storedBody(input.really).trim(),
     p_shown_by: input.shownBy.trim(),
     p_happened_on: input.happenedOn,
   });
-  return error ? failed(error, error.message.startsWith("Only a request") ? "That didn't save. This is no longer marked as a request." : undefined) : saved(data);
+  if (error) {
+    return failed(error, error.message.startsWith("Only a request") ? "That didn't save. This is no longer marked as a request." : undefined);
+  }
+  // Sent again after a lost answer, it may be there already under the date it was first sent with.
+  const piece = await supabase.from("review_pieces").select("source_id, happened_on").eq("id", data).single();
+  if (piece.error) return failed(piece.error);
+  if (piece.data.happened_on !== input.happenedOn) {
+    const dated = await supabase.from("sources").update({ happened_on: input.happenedOn }).eq("id", piece.data.source_id!);
+    if (dated.error) return failed(dated.error);
+  }
+  return saved(data);
 }
 
 /** A decision with the principles it relied on. Returns its id. */

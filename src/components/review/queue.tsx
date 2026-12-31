@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 
 import type { ListName, QueuePiece } from "@/lib/review/queries";
-import { CustomerWords } from "@/components/evidence/quote";
+import { QuotedWords } from "@/components/evidence/quote";
+import { whereInReview } from "@/components/interviews/words";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/dates";
@@ -31,6 +32,8 @@ export function Queue({
   pieces,
   currentId,
   finishedId,
+  leftId,
+  quiet,
   onSelect,
 }: {
   list: ListName;
@@ -39,6 +42,10 @@ export function Queue({
   currentId: string | undefined;
   /** The piece just finished, still in its place until the next one. */
   finishedId: string | undefined;
+  /** The piece in view, when an answer has taken it off this list. */
+  leftId: string | undefined;
+  /** Whether someone is saying what they believed. The other pieces are evidence, so they are out of sight until they have. */
+  quiet: boolean;
   onSelect: (pieceId: string) => void;
 }) {
   const groups: QueuePiece[][] = [];
@@ -63,15 +70,20 @@ export function Queue({
           </Link>
         ))}
       </nav>
+      {quiet && (
+        <p className="p-step-4 text-ui text-pretty text-muted-foreground">
+          The other pieces are out of sight until you&apos;ve written what you believed.
+        </p>
+      )}
       {pieces.length === 0 && <p className="p-step-4 text-ui text-pretty text-muted-foreground">{nothing[list]}</p>}
-      {list === "ask" && pieces.length > 0 && (
+      {!quiet && list === "ask" && pieces.length > 0 && (
         <div className="p-step-3">
           <Button variant="outline" onClick={() => copyQuestions(pieces)}>
             Copy the questions
           </Button>
         </div>
       )}
-      {groups.map((group) => (
+      {!quiet && groups.map((group) => (
         <section key={group[0].id} className="flex flex-col pb-step-3">
           <h2 className="flex justify-between gap-step-3 px-step-4 pt-step-3 pb-step-1 text-caption text-balance text-muted-foreground">
             <span className="wrap-anywhere">{group[0].source_title}</span>
@@ -84,6 +96,7 @@ export function Queue({
                 piece={piece}
                 current={piece.id === currentId}
                 finished={piece.id === finishedId}
+                left={piece.id === leftId}
                 list={list}
                 onSelect={() => onSelect(piece.id)}
               />
@@ -91,7 +104,7 @@ export function Queue({
           </ul>
         </section>
       ))}
-      {list === "finished" && counts.finished > pieces.length && (
+      {!quiet && list === "finished" && counts.finished > pieces.length && (
         <p className="p-step-4 text-caption text-pretty text-muted-foreground">
           {pieces.some(({ stage }) => stage === "done")
             ? `The latest ${pieces.length} are here.`
@@ -106,12 +119,14 @@ function Row({
   piece,
   current,
   finished,
+  left,
   list,
   onSelect,
 }: {
   piece: QueuePiece;
   current: boolean;
   finished: boolean;
+  left: boolean;
   list: ListName;
   onSelect: () => void;
 }) {
@@ -121,7 +136,7 @@ function Row({
   }, [current]);
 
   const asking = list === "ask";
-  const facts = [piece.speaker, finished ? "Finished" : piece.before ? "Half answered" : null].filter(Boolean);
+  const facts = [piece.speaker, finished ? "Finished" : left ? whereInReview(piece.what, piece.stage) : piece.before ? "Half answered" : null].filter(Boolean);
   return (
     <li>
       <Link
@@ -137,13 +152,13 @@ function Row({
         }}
         className={cn(
           "flex w-full scroll-my-12 flex-col gap-step-1 px-step-4 py-step-2 text-start outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current=true]:bg-muted",
-          finished && "text-muted-foreground",
+          left && "text-muted-foreground",
         )}
       >
         {asking && <span className="line-clamp-3 text-ui font-medium">{piece.ask_next}</span>}
         <span className={cn("line-clamp-2", asking && "text-muted-foreground")}>
           {piece.kind === "quote" ? (
-            <CustomerWords>{piece.text}</CustomerWords>
+            <QuotedWords text={piece.text} speaker={piece.speaker} compact />
           ) : (
             <span className="text-ui">{piece.text}</span>
           )}

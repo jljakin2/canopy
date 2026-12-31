@@ -110,6 +110,42 @@ export function speakersBetween(body: string, turns: Turn[], from: number, to: n
   return [...new Set(names.filter((who) => who !== null))];
 }
 
+export type QuotedTurn = { from: number; name: { from: number; to: number } | null; wordsFrom: number; to: number };
+
+/**
+ * The turns inside a kept quote, from its own text and who it says spoke. Here
+ * doubt goes to the words: a label counts only when the name in it is one of
+ * those speakers, or when its form can be nothing else. `first` is who speaks
+ * before the first label, when that is known.
+ */
+export function readQuotedTurns(text: string, speaker: string | null): { turns: QuotedTurn[]; first: string | null } {
+  const said = `, ${speaker ?? ""}, `;
+  const turns: QuotedTurn[] = [];
+  let at = 0;
+  for (const line of text.split("\n")) {
+    const sure = match(line, certain);
+    const label = sure ?? match(line, likely);
+    const who = label?.name && line.slice(label.name.from, label.name.to);
+    // The first line can start in the middle of what someone said, where only its own speaker's name is a label.
+    const listed = who && (at === 0 ? said.startsWith(`, ${who}, `) : said.includes(`, ${who}, `));
+    const known = listed || (sure && who && looksLikeName(who)) ? label : at > 0 ? match(line, [timeAlone]) : null;
+    if (known || at === 0) {
+      const name = known?.name ? { from: at + known.name.from, to: at + known.name.to } : null;
+      turns.push({ from: at, name, wordsFrom: at + (known?.end ?? 0), to: text.length });
+    }
+    at += line.length + 1;
+  }
+  turns.forEach((turn, index) => {
+    turn.to = turns[index + 1]?.from ?? text.length;
+    // The words can start on the line under their label.
+    while (turn.wordsFrom < turn.to && !text[turn.wordsFrom].trim()) turn.wordsFrom++;
+  });
+
+  const next = turns.find(({ name }) => name)?.name;
+  const before = next && turns[0].wordsFrom === 0 ? said.indexOf(`, ${text.slice(next.from, next.to)}, `) : -1;
+  return { turns, first: before > 0 ? said.slice(2, before) : null };
+}
+
 export type Placed = { id: string; from: number; to: number };
 export type Run = { from: number; to: number; ids: string[] };
 

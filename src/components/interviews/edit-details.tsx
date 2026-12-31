@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, useTransition } from "react";
 
+import { useDraft } from "@/components/principles/drafts";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,13 +24,15 @@ import { send } from "./send";
 
 const labels: Record<keyof Details, string> = { title: "Title", company: "Customer company", happenedOn: "Date" };
 
-/** Corrects the title, customer company and date. The text itself never changes. */
+/** Corrects the title, customer company and date. The text itself never changes. What is typed stays in this browser until it is saved or discarded. */
 export function EditDetails({
+  userId,
   sourceId,
   details,
   companies,
   className,
 }: {
+  userId: string;
   sourceId: string;
   details: Details;
   companies: string[];
@@ -37,9 +40,9 @@ export function EditDetails({
 }) {
   const fields = useRef<DetailsHandle>(null);
   const [open, setOpen] = useState(false);
-  const [value, setValue] = useState(details);
-  /** How they were when this was opened. */
-  const [from, setFrom] = useState(details);
+  // `from` is how they were when the first change was typed.
+  const draft = useDraft(`edit-details:${userId}:${sourceId}`, { from: details, value: details });
+  const { from, value } = draft.value;
   const [missing, setMissing] = useState<MissingDetails>({});
   const [error, setError] = useState<string | null>(null);
   /** Fields sent once with no word on whether they were saved. */
@@ -63,12 +66,17 @@ export function EditDetails({
     if (wrong.title) return fields.current?.focus("title");
     if (wrong.happenedOn) return fields.current?.focus("happenedOn");
     // Only what was changed is sent, so that a correction made in another tab stands.
-    if (changed.length === 0) return setOpen(false);
+    if (changed.length === 0) {
+      draft.clear();
+      return setOpen(false);
+    }
     const sent: Partial<Details> = Object.fromEntries(changed.map((key) => [key, value[key]]));
     startSaving(async () => {
       const result = await send(() => correctDetails(sourceId, details, sent));
-      if (result.ok) setOpen(false);
-      else {
+      if (result.ok) {
+        draft.clear();
+        setOpen(false);
+      } else {
         setTried(changed);
         setError(result.error);
       }
@@ -81,8 +89,6 @@ export function EditDetails({
       onOpenChange={(next) => {
         if (saving) return;
         if (next) {
-          setValue(details);
-          setFrom(details);
           setTried([]);
           setMissing({});
           setError(null);
@@ -90,7 +96,7 @@ export function EditDetails({
         setOpen(next);
       }}
     >
-      <DialogTrigger render={<Button variant="ghost" className={className} />}>Edit</DialogTrigger>
+      <DialogTrigger render={<Button variant="ghost" className={className} />}>{draft.started && !open ? "Finish editing" : "Edit"}</DialogTrigger>
       <DialogContent showCloseButton={false}>
         <form
           noValidate
@@ -109,7 +115,7 @@ export function EditDetails({
             ref={fields}
             value={value}
             onChange={(part) => {
-              setValue((before) => ({ ...before, ...part }));
+              draft.change({ from, value: { ...value, ...part } });
               setMissing({});
             }}
             missing={missing}
@@ -125,7 +131,7 @@ export function EditDetails({
           {clashes.length > 0 && !saving && (
             <div className="flex flex-col gap-step-2 text-ui">
               <p role="status" className="text-pretty text-muted-foreground">
-                {!error && "This was changed elsewhere after you opened it. "}Saving now replaces it with yours. It says:
+                {!error && "This was changed elsewhere after you started. "}Saving now replaces it with yours. It says:
               </p>
               <dl className="flex flex-col gap-step-1">
                 {clashes.map((key) => (
@@ -140,8 +146,8 @@ export function EditDetails({
             </div>
           )}
           <DialogFooter>
-            <DialogClose render={<Button variant="outline" className="max-md:h-11" />} disabled={saving}>
-              Cancel
+            <DialogClose render={<Button variant="outline" className="max-md:h-11" />} disabled={saving} onClick={draft.clear}>
+              {draft.started ? "Discard changes" : "Cancel"}
             </DialogClose>
             <Button type="submit" disabled={saving} className="max-md:h-11">
               {saving && <Spinner data-icon="inline-start" />}

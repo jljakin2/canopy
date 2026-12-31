@@ -5,17 +5,18 @@ import { useId, useState } from "react";
 
 import { answerWhat, answerWhose, finishPiece, parkQuestion } from "@/lib/review/actions";
 import type { BelievedPrinciple, QueuePiece } from "@/lib/review/queries";
+import { readQuotedTurns } from "@/components/interviews/transcript";
 import { PlaceFields } from "@/components/spine/place-fields";
 import { PrincipleFields, principleTest } from "@/components/spine/principle-fields";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { emptyDraft, nowhere, type Place } from "@/lib/data/principles";
 import type { PrincipleBasis, Spine, What } from "@/lib/data/types";
 import { type Answer, resolveRequest, writeBefore } from "@/lib/data/writes";
 
-import { letters } from "./believed";
 import { askFor, Choice, KeyHint, Question } from "./question";
 import type { Draft, EffectChoice } from "./use-draft";
 import { useChoiceKeys } from "./use-keys";
@@ -72,6 +73,20 @@ export function WhatQuestion({ piece, draft, change, focus, onSaved }: Asked & {
   );
 }
 
+/** A title for what was behind a request: its first words, exactly as they were said. */
+function titleBehind({ kind, text, speaker }: QueuePiece) {
+  const [{ wordsFrom, to }] = readQuotedTurns(text, speaker).turns;
+  const words = text.slice(wordsFrom, to).trim() || text;
+  let start = "";
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: "word" }).segment(words)) {
+    if (segment.includes("\n") || start.length + segment.length > 60) break;
+    start += segment;
+  }
+  start = start.trim() || [...words].slice(0, 60).join("");
+  const shown = start === words ? words : `${start.replace(/[\s\p{P}]+$/u, "")}…`;
+  return kind === "quote" ? `Behind “${shown}”` : `Behind: ${shown}`;
+}
+
 /** What was behind a request. Its answer is a new observation, never a change to the request. */
 export function BehindQuestion({
   piece,
@@ -85,6 +100,8 @@ export function BehindQuestion({
   const edit = whileOpen(saving, change);
   const reallyId = useId();
   const shownId = useId();
+  const dateId = useId();
+  const happenedOn = draft.happenedOn ?? piece.happened_on;
 
   async function submit(byKey: boolean) {
     const { really = "", shownBy = "" } = draft;
@@ -92,7 +109,10 @@ export function BehindQuestion({
     if (missing) {
       return askFor(missing, "Write what was happening and what showed you, or leave it open.", byKey, setError);
     }
-    const resolved = await save(() => resolveRequest({ pieceId: piece.id, really, shownBy }));
+    if (!happenedOn) return askFor(dateId, "Say when it happened.", byKey, setError);
+    const resolved = await save(() =>
+      resolveRequest({ pieceId: piece.id, really, shownBy, title: titleBehind(piece), happenedOn }),
+    );
     if (resolved) onSaved(resolved.value);
   }
 
@@ -130,6 +150,15 @@ export function BehindQuestion({
             maxLength={10000}
             value={draft.shownBy ?? ""}
             onChange={(event) => edit({ shownBy: event.target.value })}
+          />
+        </Field>
+        <Field className="max-w-48">
+          <FieldLabel htmlFor={dateId}>Date</FieldLabel>
+          <Input
+            id={dateId}
+            type="date"
+            value={happenedOn}
+            onChange={(event) => edit({ happenedOn: event.target.value })}
           />
         </Field>
       </FieldGroup>
@@ -302,7 +331,7 @@ export function NowQuestion({
   spine: Spine;
   believed: Loading<BelievedPrinciple[]>;
   /** What was already believed, when there is no room for it at the side. */
-  inline?: React.ReactNode;
+  inline?: (pick: (principleId: string) => void) => React.ReactNode;
   onSaved: (answered: Answered) => void;
 }) {
   const { saving, error, setError, save } = useSave();
@@ -384,7 +413,6 @@ export function NowQuestion({
           </p>
         )}
       </section>
-      {inline}
       <Question
         title="What does this do to what we believed?"
         focus={focus}
@@ -409,21 +437,7 @@ export function NowQuestion({
           ))}
         </div>
 
-        {needsOne && inline && principles.length > 0 && (
-          <fieldset className="flex flex-col gap-step-1">
-            <legend className="pb-step-2 text-ui font-medium">Which one?</legend>
-            {principles.map(({ principle }, index) => (
-              <Choice
-                key={principle.id}
-                name="principle"
-                hint={letters[index]?.toUpperCase() ?? "·"}
-                label={principle.statement}
-                checked={chosen?.id === principle.id}
-                onChoose={() => edit({ principleId: principle.id })}
-              />
-            ))}
-          </fieldset>
-        )}
+        {inline?.((principleId) => edit({ principleId }))}
         {needsOne && !chosen && !inline && (
           <p className="text-ui text-pretty text-muted-foreground" aria-live="polite">
             Now choose which one, from what we already believed.

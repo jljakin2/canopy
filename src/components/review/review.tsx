@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { answerWhat, readBelieved } from "@/lib/review/actions";
 import type { MindChange as Change, QueuePiece, ReviewData } from "@/lib/review/queries";
 import { Evidence } from "@/components/evidence/quote";
-import { EmptyState, Page, Pane, Panes } from "@/components/shell/page";
+import { EmptyState, Page, Pane, Panes, SideMargin } from "@/components/shell/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import type { PrincipleBasis, What } from "@/lib/data/types";
@@ -90,6 +90,7 @@ export function Review({ data }: { data: ReviewData }) {
   const believedId = asking === "now" ? current!.id : null;
   const believed = useLoaded(believedId, readBelieved, [current?.icp_id, current?.person_id, current?.step_id].join());
   const choosing = draft.effect === "supports" || draft.effect === "contradicts";
+  const picking = (choose: (principleId: string) => void) => (choosing ? { chosenId: draft.principleId, choose } : undefined);
 
   function show(piece: QueuePiece | null, { afterAnswer = false } = {}) {
     setPayoff(null);
@@ -208,28 +209,35 @@ export function Review({ data }: { data: ReviewData }) {
   }
 
   const quiet = asking === "before";
-  const third = asking === "before" || asking === "now";
-  // Where there is room for all three regions the last one is always there, so the words stay still.
-  const side = third || (current !== null && asking !== "finished");
+  // From the third question until the reader moves on, the regions keep their places, so the words stay still.
+  const third = quiet || asking === "now" || shownPayoff !== null;
+  // Narrower than this there is no room for three regions.
+  const roomForThree = "lg:hidden min-[112.5rem]:block";
+  // The count is of the list, as beside its name. A piece that has just left the list is not in it.
+  const inList = data.pieces.findIndex(({ id }) => id === current?.id);
+  const left = data.pieces.length;
+  const listShown = listOpen && !quiet;
 
   return (
     <Page
       title="Review"
       actions={
         <>
-          <Button
-            variant="ghost"
-            size="tap"
-            className="lg:hidden"
-            aria-expanded={listOpen}
-            onClick={() => setListOpen(!listOpen)}
-          >
-            {listOpen ? "Close list" : "List"}
-          </Button>
+          {!quiet && (
+            <Button
+              variant="ghost"
+              size="tap"
+              className="lg:hidden"
+              aria-expanded={listOpen}
+              onClick={() => setListOpen(!listOpen)}
+            >
+              {listOpen ? "Close list" : "List"}
+            </Button>
+          )}
           {current && (
             <>
               <span className="text-ui text-muted-foreground tabular-nums">
-                {position + 1} of {rows.length}
+                {inList >= 0 ? `${inList + 1} of ${left}` : left > 0 ? `${left} left` : "None left"}
               </span>
               <Button
                 variant="ghost"
@@ -262,13 +270,7 @@ export function Review({ data }: { data: ReviewData }) {
         <Pane
           as="list"
           label="Pieces"
-          className={cn(
-            // Narrower than this there is no room for three regions, and the third question needs the other two.
-            third && "lg:hidden min-[112.5rem]:block",
-            // Nothing else is in view while someone says what they believed. The space stays, so the words don't move.
-            quiet && "min-[112.5rem]:invisible",
-            current && !listOpen && "max-lg:hidden",
-          )}
+          className={cn(third && roomForThree, current && !listShown && "max-lg:hidden")}
         >
           <Queue
             list={list}
@@ -276,11 +278,13 @@ export function Review({ data }: { data: ReviewData }) {
             pieces={rows}
             currentId={current?.id}
             finishedId={shownPayoff?.piece.id}
+            leftId={inList < 0 ? current?.id : undefined}
+            quiet={quiet}
             onSelect={(id) => show(rows.find((piece) => piece.id === id)!)}
           />
         </Pane>
 
-        <Pane as="main" label="Piece" className={cn(listOpen && "max-lg:hidden")}>
+        <Pane as="main" label="Piece" className={cn(listShown && "max-lg:hidden")}>
           {notFound && (
             <EmptyState
               title="This piece is not here"
@@ -415,9 +419,7 @@ export function Review({ data }: { data: ReviewData }) {
                   spine={spine}
                   believed={believed}
                   inline={
-                    !wide && (
-                      <Believed loaded={believed} brief />
-                    )
+                    wide ? undefined : (pick) => <Believed loaded={believed} choice={picking(pick)} brief />
                   }
                   onSaved={(answered) => onAnswered(current, answered)}
                 />
@@ -426,29 +428,21 @@ export function Review({ data }: { data: ReviewData }) {
                 <FinishedPiece
                   piece={current}
                   onReopen={() => void undoWhat(current)}
-                  onDone={list === "waiting" ? next : undefined}
+                  onDone={list === "finished" ? undefined : next}
                 />
               )}
             </article>
           )}
         </Pane>
 
-        {side && wide && (
-          <Pane as="side" label="What we already believed" className={cn(!third && "lg:hidden min-[112.5rem]:block")}>
+        {asking === "now" && wide && (
+          <Pane as="side" label="What we already believed">
             <div className="p-step-5 lg:py-step-7">
-              {asking === "now" ? (
-                <Believed
-                  loaded={believed}
-                  choice={choosing ? { chosenId: draft.principleId, choose: (principleId) => change({ principleId }) } : undefined}
-                />
-              ) : shownPayoff || asking === "behind" ? null : (
-                <p className="text-ui text-pretty text-muted-foreground">
-                  What we already believed opens here once you&apos;ve written what you believed.
-                </p>
-              )}
+              <Believed loaded={believed} choice={picking((principleId) => change({ principleId }))} />
             </div>
           </Pane>
         )}
+        {current && asking !== "now" && <SideMargin className={cn(!third && roomForThree)} />}
       </Panes>
     </Page>
   );

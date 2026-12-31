@@ -15,10 +15,9 @@ import { KeepPanel } from "./keep-panel";
 import { KeptList } from "./kept-list";
 import { caretBox, moveCaret, placeBeside, putCaret, readSelection, type Selected } from "./selection";
 import { send } from "./send";
-import { type OpenSource, SourceHeading } from "./source-heading";
+import { type Opened, SourceHeading } from "./source-heading";
 import { readTurns, speakersBetween } from "./transcript";
 import { TranscriptText } from "./transcript-text";
-import type { KeptPiece } from "./words";
 
 type Offer = Selected & { speakers: string[]; top: number; left: number };
 
@@ -26,7 +25,7 @@ type Offer = Selected & { speakers: string[]; top: number; left: number };
 const beingKept = "being-kept";
 
 /** A transcript to read and keep words from, with what is kept beside it. */
-export function Reader({ source, pieces, companies }: { source: OpenSource; pieces: KeptPiece[]; companies: string[] }) {
+export function Reader({ userId, source, pieces, companies }: Opened) {
   const { body } = source;
   const router = useRouter();
   const helpId = useId();
@@ -250,7 +249,7 @@ export function Reader({ source, pieces, companies }: { source: OpenSource; piec
       <Panes>
         <Pane as="main" label="Transcript">
           <div className="@container mx-auto flex w-full max-w-3xl flex-col gap-step-5 p-step-4 max-lg:pb-60 md:p-step-5 lg:pb-40">
-            <SourceHeading source={source} pieces={pieces} companies={companies} />
+            <SourceHeading userId={userId} source={source} pieces={pieces} companies={companies} />
             <div ref={frame} className="group relative">
               <div
                 ref={transcript}

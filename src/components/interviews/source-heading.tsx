@@ -19,8 +19,11 @@ export type OpenSource = {
   account: string | null;
 };
 
+/** A source as its page opens it. */
+export type Opened = { userId: string; source: OpenSource; pieces: KeptPiece[]; companies: string[] };
+
 /** What this is, from whom and when, and the ways to correct that and to delete it. */
-export function SourceHeading({ source, pieces, companies }: { source: OpenSource; pieces: KeptPiece[]; companies: string[] }) {
+export function SourceHeading({ userId, source, pieces, companies }: Opened) {
   const isTranscript = source.kind === "transcript";
   return (
     <div className="flex flex-col gap-step-1">
@@ -31,6 +34,7 @@ export function SourceHeading({ source, pieces, companies }: { source: OpenSourc
         </p>
         <div className="-me-step-2 flex max-md:-mt-step-3">
           <EditDetails
+            userId={userId}
             sourceId={source.id}
             details={{ title: source.title, company: source.account ?? "", happenedOn: source.happenedOn }}
             companies={companies}

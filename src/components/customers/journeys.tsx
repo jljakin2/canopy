@@ -16,6 +16,7 @@ import { ItemMenu, type Move } from "./item-menu";
 import { PrincipleList, principlesAt } from "./principle-list";
 import { Section } from "./section";
 import { useOrder } from "./use-order";
+import { useSideScroll } from "./use-side-scroll";
 
 type Icp = Spine[number];
 type Journey = Icp["journeys"][number];
@@ -60,6 +61,7 @@ function JourneyRow({
 }) {
   const startEditing = useStartEditing();
   const { shown, move, moves: stepMoves, announcement } = useOrder(journey.steps, (ids) => orderSteps(journey.id, ids));
+  const { scroller, nav } = useSideScroll("steps", shown.length);
   const [dragged, setDragged] = useState<string | null>(null);
   // The gap a dragged step would drop into, counted from before the first.
   const [gap, setGap] = useState<number | null>(null);
@@ -91,11 +93,12 @@ function JourneyRow({
           goesWithIt="Its steps are deleted with it. Principles, quotes and notes on those steps are kept, but no longer say where in the journey they belong."
           remove={() => remove("journeys", journey.id)}
         />
+        {nav && <div className="ms-auto">{nav}</div>}
       </div>
       {announcement}
-      <div className="-mx-step-4 overflow-x-auto px-step-4 pb-step-3 md:-mx-step-5 md:px-step-5">
+      <div {...scroller}>
         <ol
-          className="flex flex-col gap-step-5 md:w-max md:min-w-full md:flex-row"
+          className="flex flex-col gap-step-5 pb-step-3 md:flex-row"
           onDragOver={(event) => dragged && event.preventDefault()}
           onDrop={drop}
         >
@@ -121,7 +124,7 @@ function JourneyRow({
               }}
             />
           ))}
-          <li className="md:w-76 md:pt-step-3">
+          <li className="shrink-0 md:pt-step-3">
             <AddInline
               draftKey={`add-step:${journey.id}`}
               action="Add step"
@@ -170,9 +173,10 @@ function StepColumn({
   return (
     <li
       id={step.id}
+      data-column
       onDragOver={onDragOver}
       className={cn(
-        "group/step relative flex min-w-0 scroll-mx-step-5 scroll-mt-step-5 flex-col gap-step-3 border-t-2 pt-step-3 md:w-76",
+        "group/step relative flex min-w-0 scroll-mx-step-5 scroll-mt-step-5 flex-col gap-step-3 border-t-2 pt-step-3 target:bg-muted/50 md:max-w-76 md:min-w-58 md:flex-1",
         // The journey's line is solid only where something holds it up.
         guessed ? "border-dashed" : "border-muted-foreground",
         isDragged && "opacity-50",

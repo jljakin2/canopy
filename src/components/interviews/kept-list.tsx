@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { CustomerWords } from "@/components/evidence/quote";
+import { QuotedWords } from "@/components/evidence/quote";
 import type { Result } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +41,7 @@ export function KeptList({
           >
             <span className="sr-only">Show in the transcript: </span>
             <span dir="auto" className="line-clamp-5">
-              <CustomerWords>{piece.text}</CustomerWords>
+              <QuotedWords text={piece.text} speaker={piece.speaker} compact />
             </span>
           </a>
           <div className="mt-step-1 flex flex-wrap items-center gap-x-step-3 text-ui text-muted-foreground">

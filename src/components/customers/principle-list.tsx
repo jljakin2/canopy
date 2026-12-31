@@ -63,6 +63,37 @@ export function PrincipleList({ icp, principles, at }: { icp: Icp; principles: P
   );
 }
 
+/** How many of a person's principles sit at the steps of a journey, and the way to each. */
+export function AtSteps({ icp, principles, personId }: { icp: Icp; principles: PrincipleBasis[]; personId: string }) {
+  const theirs = principles.flatMap((principle) => {
+    const at = [startOf(principle), hurtOf(principle)].flatMap((spot) =>
+      spot.personId === personId && spot.stepId ? [spot.stepId] : [],
+    );
+    return at.length > 0 ? [at] : [];
+  });
+  if (theirs.length === 0) return null;
+  const steps = icp.journeys.flatMap(({ steps }) => steps).filter(({ id }) => theirs.some((at) => at.includes(id)));
+  return (
+    <div className="flex flex-col items-start gap-step-1 text-ui text-muted-foreground">
+      <p className="text-pretty">
+        {theirs.length} {theirs.length === 1 ? "principle" : "principles"} on a journey, at
+      </p>
+      <ul className="flex flex-col gap-step-1">
+        {steps.map(({ id, name }) => (
+          <li key={id}>
+            <a href={`#${id}`} className={spotLink}>
+              {name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const spotLink =
+  "rounded-sm text-foreground underline underline-offset-4 wrap-anywhere outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+
 function Entry({ principle, children }: { principle: PrincipleBasis; children: React.ReactNode }) {
   return (
     <li className="flex flex-col gap-step-1">
@@ -85,7 +116,7 @@ function SpotLink({ icp, spot }: { icp: Icp; spot: Spot }) {
   return (
     <a
       href={`#${spot.stepId ?? spot.personId ?? "company"}`}
-      className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className={spotLink}
     >
       {[person ?? (step ? null : "the whole company"), step && `at “${step}”`].filter(Boolean).join(" ")}
     </a>

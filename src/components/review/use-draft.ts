@@ -14,6 +14,8 @@ export type Draft = {
   askNext?: string;
   really?: string;
   shownBy?: string;
+  /** YYYY-MM-DD. */
+  happenedOn?: string;
   before?: string;
   effect?: EffectChoice;
   principleId?: string;

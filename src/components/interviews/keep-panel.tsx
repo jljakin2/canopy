@@ -2,7 +2,7 @@
 
 import { useId, useState, useTransition } from "react";
 
-import { CustomerWords } from "@/components/evidence/quote";
+import { QuotedWords } from "@/components/evidence/quote";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -44,10 +44,10 @@ export function KeepPanel({
       className="flex flex-col gap-step-3 rounded-t-xl bg-popover p-step-3 pb-[max(var(--spacing-step-3),env(safe-area-inset-bottom))] text-popover-foreground shadow-lg ring-1 ring-foreground/10 lg:rounded-xl lg:pb-step-3"
     >
       {speakers.length > 1 && (
-        <div className="flex flex-col gap-step-1">
+        <div className="flex flex-col gap-step-2">
           <p className="text-ui text-pretty text-muted-foreground">More than one person speaks here. This is what will be kept:</p>
-          <div dir="auto" tabIndex={0} role="group" aria-label="The words that will be kept" className="max-h-40 overflow-y-auto rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-            <CustomerWords>{words}</CustomerWords>
+          <div dir="auto" tabIndex={0} role="group" aria-label="The words that will be kept" className="max-h-56 overflow-y-auto mask-b-from-[calc(100%-var(--spacing-step-5))] pb-step-5 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            <QuotedWords text={words} speaker={speakers.join(", ")} />
           </div>
         </div>
       )}

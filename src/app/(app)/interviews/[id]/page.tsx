@@ -5,7 +5,7 @@ import { Suspense } from "react";
 
 import { companyNames, readCompanies } from "@/components/interviews/read";
 import { Reader } from "@/components/interviews/reader";
-import { type OpenSource, SourceHeading } from "@/components/interviews/source-heading";
+import { type Opened, type OpenSource, SourceHeading } from "@/components/interviews/source-heading";
 import { type KeptPiece, reviewHref, whereInReview } from "@/components/interviews/words";
 import { Page, PageBody, PageSkeleton } from "@/components/shell/page";
 import { everyPage } from "@/lib/data/every-page";
@@ -27,7 +27,7 @@ export default function InterviewPage({ params }: PageProps<"/interviews/[id]">)
 async function Interview({ params }: Pick<PageProps<"/interviews/[id]">, "params">) {
   const { id } = await params;
   if (!isId(id)) notFound();
-  const { supabase } = await signedIn();
+  const { supabase, userId } = await signedIn();
   const [{ data, error }, pieces, accounts] = await Promise.all([
     supabase.from("sources").select("id, kind, title, body, happened_on, accounts(name)").eq("id", id).maybeSingle(),
     readPieces(supabase, id),
@@ -44,16 +44,16 @@ async function Interview({ params }: Pick<PageProps<"/interviews/[id]">, "params
     account: data.accounts?.name ?? null,
   };
   const Shown = source.kind === "transcript" ? Reader : Note;
-  return <Shown source={source} pieces={pieces} companies={companyNames(accounts)} />;
+  return <Shown userId={userId} source={source} pieces={pieces} companies={companyNames(accounts)} />;
 }
 
 /** An observation or a usage fact. Never in the serif: these are our words, not a customer's. */
-function Note({ source, pieces, companies }: { source: OpenSource; pieces: KeptPiece[]; companies: string[] }) {
+function Note({ userId, source, pieces, companies }: Opened) {
   const piece = pieces.at(0);
   return (
     <Page title={source.title} titleInBar={false} parent={{ href: "/interviews", label: "Interviews and notes" }}>
       <PageBody width="reading">
-        <SourceHeading source={source} pieces={pieces} companies={companies} />
+        <SourceHeading userId={userId} source={source} pieces={pieces} companies={companies} />
         <p dir="auto" className="max-w-measure text-body wrap-anywhere whitespace-pre-wrap">
           {source.body}
         </p>
