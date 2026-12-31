@@ -22,7 +22,8 @@ export type MindChange = {
   before: string;
   now: string;
   effect: Effect | null;
-  principle: { id: string; statement: string } | null;
+  /** `statement` as it read once this was answered, and `today` when it has been reworded since. */
+  principle: { id: string; statement: string; today: string | null } | null;
   wording: { before: string; after: string } | null;
 };
 
@@ -160,9 +161,9 @@ export async function readReview(
   };
 }
 
-const mindChange = `id, before_text, now_text, effect,
+const mindChange = `id, before_text, now_text, effect, answered_at,
   review_pieces!beliefs_workspace_id_piece_id_fkey(id, kind, text, speaker, account_name, happened_on),
-  principles(id, statement),
+  principles(id, statement, principle_changes(statement_before, created_at)),
   principle_changes(statement_before, statement_after)` as const;
 
 function mindChanges(supabase: Client) {
@@ -177,13 +178,23 @@ type MindChangeRow = NonNullable<Awaited<ReturnType<typeof mindChanges>>["data"]
 
 function toMindChange(row: MindChangeRow): MindChange {
   const [change] = row.principle_changes;
+  const { principles: principle } = row;
+  // What the first rewording after the answer replaced is what the answer was about.
+  const [next] = (principle?.principle_changes ?? [])
+    .filter(({ created_at }) => created_at >= row.answered_at!)
+    .sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
+  const statement = change?.statement_after ?? next?.statement_before ?? principle?.statement;
   return {
     id: row.id,
     piece: row.review_pieces as unknown as MindChange["piece"],
     before: row.before_text,
     now: row.now_text!,
     effect: row.effect as Effect | null,
-    principle: row.principles,
+    principle: principle && {
+      id: principle.id,
+      statement: statement!,
+      today: principle.statement === statement ? null : principle.statement,
+    },
     wording: change ? { before: change.statement_before, after: change.statement_after } : null,
   };
 }

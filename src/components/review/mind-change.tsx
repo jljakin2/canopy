@@ -52,14 +52,17 @@ export function MindChange({
               </p>
             )}
             <p className="text-body font-medium wrap-anywhere">
-              {wording && <span className="sr-only">It now says: </span>}
+              {wording && <span className="sr-only">It then said: </span>}
               <Link
                 href={`/principles/${principle.id}`}
                 className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
               >
-                {wording?.after ?? principle.statement}
+                {principle.statement}
               </Link>
             </p>
+            {principle.today && (
+              <p className="text-ui wrap-anywhere text-muted-foreground">Reworded since: {principle.today}</p>
+            )}
           </div>
         )}
         {basis && (

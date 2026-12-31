@@ -197,7 +197,7 @@ export function Review({ data }: { data: ReviewData }) {
       before: piece.before!.text,
       now,
       effect: answer.effect,
-      principle: after && { id: after.id, statement: after.statement },
+      principle: after && { id: after.id, statement: after.statement, today: null },
       wording: reword ? { before: reword.seen, after: reword.statement } : null,
       basis: after ? { before, after } : undefined,
     });
