@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { AddForm } from "@/components/interviews/add-form";
+import { companyNames, readCompanies } from "@/components/interviews/read";
 import { PageSkeleton } from "@/components/shell/page";
 import { signedIn } from "@/lib/supabase/signed-in";
 
@@ -17,7 +18,5 @@ export default function AddPage() {
 
 async function Add() {
   const { supabase, userId } = await signedIn();
-  const { data, error } = await supabase.from("accounts").select("name").order("name");
-  if (error) throw error;
-  return <AddForm userId={userId} companies={[...new Set(data.map(({ name }) => name))]} />;
+  return <AddForm userId={userId} companies={companyNames(await readCompanies(supabase))} />;
 }

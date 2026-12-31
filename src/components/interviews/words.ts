@@ -1,4 +1,4 @@
-import type { PieceKind, SourceKind, Stage } from "@/lib/data/types";
+import type { PieceKind, SourceKind, Stage, What } from "@/lib/data/types";
 
 export const kindNames: Record<SourceKind, string> = {
   transcript: "Transcript",
@@ -6,15 +6,12 @@ export const kindNames: Record<SourceKind, string> = {
   usage: "Usage fact",
 };
 
-/** Where a piece has got to, in Review's terms. */
-export const stageNames: Record<Stage, string> = {
-  what: "Waiting for review",
-  whose: "Waiting for review",
-  behind: "Waiting for review",
-  belief: "Waiting for review",
-  ask: "To ask next time",
-  done: "Reviewed",
-};
+/** Where a piece has got to, by the list of Review it is in (listOf in src/lib/review/queries.ts). */
+export function whereInReview(what: What | null, stage: Stage): string {
+  if (what === "opinion" || what === "compliment" || stage === "done") return "Reviewed";
+  if (what === "request") return "Open request";
+  return stage === "ask" ? "To ask next time" : "Waiting for review";
+}
 
 /** A piece kept from a source, with what the reading page needs to say about it. */
 export type KeptPiece = {
@@ -25,7 +22,8 @@ export type KeptPiece = {
   /** In code points, as stored. */
   startAt: number;
   endAt: number;
-  stage: Stage;
+  /** From whereInReview. */
+  where: string;
   shownBy: string | null;
   /** Someone has written what they believed before it. */
   answered: boolean;

@@ -8,9 +8,11 @@ import { storedBody } from "@/lib/code-points";
 import { failed, saved } from "@/lib/data/result";
 import type { Result } from "@/lib/data/types";
 import { createSource, deleteSource } from "@/lib/data/writes";
+import type { Client } from "@/lib/supabase/server";
 import { signedIn } from "@/lib/supabase/signed-in";
 
-import type { Draft } from "./drafts";
+import type { Details, Draft } from "./drafts";
+import { readCompanies } from "./read";
 
 /**
  * Saves a draft as raw input. The source's id is made from the draft and its
@@ -24,20 +26,9 @@ export async function saveDraft(userId: string, draftId: string, draft: Draft): 
     return { ok: false, error: "That didn't save: someone else has signed in on this browser. Sign in again as yourself." };
   }
 
-  let accountId: string | null = null;
-  const company = draft.company.trim();
-  if (company) {
-    const accounts = await supabase.from("accounts").select("id, name").order("created_at");
-    if (accounts.error) return failed(accounts.error);
-    const known = accounts.data.find(({ name }) => sameName(name, company));
-    if (known) {
-      accountId = known.id;
-    } else {
-      const added = await supabase.from("accounts").insert({ workspace_id: workspaceId, name: company }).select("id").single();
-      if (added.error) return failed(added.error, "That didn't save. Give the customer a shorter name.");
-      accountId = added.data.id;
-    }
-  }
+  const account = await accountFor(supabase, workspaceId, draft.company);
+  if (!account.ok) return account;
+  const accountId = account.value;
 
   const id = sourceId(draftId, draft);
   const details = { title: draft.title.trim(), account_id: accountId, happened_on: draft.happenedOn };
@@ -47,10 +38,35 @@ export async function saveDraft(userId: string, draftId: string, draft: Draft): 
   if (earlier.error) return failed(earlier.error);
   if (earlier.data.length > 0) return saved(id);
   const result = await createSource({ ...draft, id, accountId });
-  if (result.ok) return result;
-  // An earlier try may have been on its way still, and have got there first.
+  // An earlier try may have been on its way still, and have got there first with other details.
   const { data } = await again();
   return data?.length ? saved(id) : result;
+}
+
+/** Corrects what was written about a source. `changed` holds only what the person changed. */
+export async function correctDetails(id: string, changed: Partial<Details>): Promise<Result> {
+  const { supabase, workspaceId } = await signedIn();
+  const { title, company, happenedOn } = changed;
+  if (title !== undefined && !title.trim()) return { ok: false, error: "Give it a title." };
+  const account = company === undefined ? null : await accountFor(supabase, workspaceId, company);
+  if (account && !account.ok) return account;
+  const { data, error } = await supabase
+    .from("sources")
+    .update({ title: title?.trim(), happened_on: happenedOn, account_id: account?.value })
+    .eq("id", id)
+    .select("id");
+  if (error) return failed(error);
+  return data.length > 0 ? saved(undefined) : { ok: false, error: "That didn't save: this has been deleted." };
+}
+
+/** The customer company with this name, added when it is new. Null when there is no name. */
+async function accountFor(supabase: Client, workspaceId: string, name: string): Promise<Result<string | null>> {
+  const company = name.trim();
+  if (!company) return { ok: true, value: null };
+  const known = (await readCompanies(supabase)).find((account) => sameName(account.name, company));
+  if (known) return { ok: true, value: known.id };
+  const { data, error } = await supabase.from("accounts").insert({ workspace_id: workspaceId, name: company }).select("id").single();
+  return error ? failed(error, "That didn't save. Give the customer a shorter name.") : { ok: true, value: data.id };
 }
 
 function sourceId(draftId: string, { kind, body }: Draft) {

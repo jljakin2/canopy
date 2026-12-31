@@ -26,7 +26,7 @@ type Offer = Selected & { speakers: string[]; top: number; left: number };
 const beingKept = "being-kept";
 
 /** A transcript to read and keep words from, with what is kept beside it. */
-export function Reader({ source, pieces }: { source: OpenSource; pieces: KeptPiece[] }) {
+export function Reader({ source, pieces, companies }: { source: OpenSource; pieces: KeptPiece[]; companies: string[] }) {
   const { body } = source;
   const router = useRouter();
   const helpId = useId();
@@ -38,6 +38,8 @@ export function Reader({ source, pieces }: { source: OpenSource; pieces: KeptPie
   const held = useRef(false);
   const byKeyboard = useRef(false);
   const caretAfterKeep = useRef<number | null>(null);
+  // The id each range of words is being kept under, until it is known to be kept, so that trying again keeps it once.
+  const keepIds = useRef(new Map<string, string>());
 
   const [offer, setOffer] = useState<Offer | null>(null);
   const [selectionGone, setSelectionGone] = useState(false);
@@ -159,13 +161,17 @@ export function Reader({ source, pieces }: { source: OpenSource; pieces: KeptPie
     }
     const { startAt, endAt, text } = offered;
     const stillOffered = () => latestOffer.current?.from === offered.from && latestOffer.current.to === offered.to;
+    const range = `${startAt}-${endAt}`;
+    const id = keepIds.current.get(range) ?? crypto.randomUUID();
+    keepIds.current.set(range, id);
     let answered = false;
     const result = await send(async () => {
-      const answer = await keepQuote({ sourceId: source.id, startAt, endAt, text, speaker });
+      const answer = await keepQuote({ id, sourceId: source.id, startAt, endAt, text, speaker });
       answered = true;
       return answer;
     });
     if (result.ok) {
+      keepIds.current.delete(range);
       caretAfterKeep.current = offered.to;
       choosePlace(result.value);
       if (stillOffered()) letGo();
@@ -244,7 +250,7 @@ export function Reader({ source, pieces }: { source: OpenSource; pieces: KeptPie
       <Panes>
         <Pane as="main" label="Transcript">
           <div className="@container mx-auto flex w-full max-w-3xl flex-col gap-step-5 p-step-4 max-lg:pb-60 md:p-step-5 lg:pb-40">
-            <SourceHeading source={source} pieces={pieces} />
+            <SourceHeading source={source} pieces={pieces} companies={companies} />
             <div ref={frame} className="group relative">
               <div
                 ref={transcript}

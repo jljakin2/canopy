@@ -4,15 +4,15 @@ import type { SourceKind } from "@/lib/data/types";
 // change, so a reload, a closed tab or a sign-out costs nothing, and removed
 // only once the database has it. Each person has their own on a shared computer.
 
-export type Draft = {
-  kind: SourceKind;
+export type Details = {
   title: string;
   /** The customer company's name, picked or new. */
   company: string;
   /** YYYY-MM-DD, or empty while the date is being typed. */
   happenedOn: string;
-  body: string;
 };
+
+export type Draft = Details & { kind: SourceKind; body: string };
 
 export type StoredDraft = Draft & { id: string; changedAt: number };
 

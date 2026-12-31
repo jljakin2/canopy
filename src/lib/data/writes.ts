@@ -34,7 +34,7 @@ const principleTooLong =
 
 /** Raw input. An observation or a usage fact also becomes one piece, ready for Review. Returns the source's id. */
 export async function createSource(input: {
-  /** A new id made by the browser, so that a save sent again is refused and not doubled. */
+  /** A new id made by the browser, so that a save sent again is not doubled. */
   id?: string;
   kind: SourceKind;
   title: string;
@@ -104,11 +104,15 @@ export async function keepQuote(input: {
     .single();
   if (error?.code === "23505") {
     const { data: earlier } = input.id
-      ? await supabase.from("pieces").select("source_id, start_at, end_at").eq("id", input.id).maybeSingle()
+      ? await supabase
+          .from("pieces")
+          // Who said it may have been put right between the two tries.
+          .update({ speaker: input.speaker?.trim() || null })
+          .match({ id: input.id, source_id: input.sourceId, start_at: input.startAt, end_at: input.endAt })
+          .select("id")
+          .maybeSingle()
       : { data: null };
-    const same =
-      earlier?.source_id === input.sourceId && earlier.start_at === input.startAt && earlier.end_at === input.endAt;
-    return same && input.id ? saved(input.id) : { ok: false, error: "You have already kept these words." };
+    return earlier ? saved(earlier.id) : { ok: false, error: "You have already kept these words." };
   }
   if (error?.code === "23503") return { ok: false, error: "Those words weren't kept: this interview has been deleted." };
   if (error) return failed(error, "Those words weren't kept: they don't match the transcript. Select them again.");

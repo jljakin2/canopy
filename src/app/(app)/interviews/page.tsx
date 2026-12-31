@@ -8,7 +8,8 @@ import { EmptyState, Page, PageBody, PageSkeleton } from "@/components/shell/pag
 import { LinkedRow, RowLink } from "@/components/shell/row-link";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { waitingStages } from "@/lib/data/queries";
+import { everyPage } from "@/lib/data/every-page";
+import { canWait, waitingStages } from "@/lib/data/queries";
 import type { SourceKind } from "@/lib/data/types";
 import { formatDate } from "@/lib/dates";
 import { signedIn } from "@/lib/supabase/signed-in";
@@ -25,13 +26,18 @@ export default function InterviewsPage() {
 
 async function Interviews() {
   const { supabase, userId } = await signedIn();
-  const { data: sources, error } = await supabase
-    .from("sources")
-    .select("id, title, kind, happened_on, accounts(name), pieces(count), waiting:review_pieces(count)")
-    .in("waiting.stage", waitingStages)
-    .order("happened_on", { ascending: false })
-    .order("created_at", { ascending: false });
-  if (error) throw error;
+  // The counts are made by the database, so no limit on rows reaches them.
+  const sources = await everyPage((from, to) =>
+    supabase
+      .from("sources")
+      .select("id, title, kind, happened_on, accounts(name), pieces(count), waiting:review_pieces(count)")
+      .in("waiting.stage", waitingStages)
+      .or(canWait, { referencedTable: "waiting" })
+      .order("happened_on", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to),
+  );
 
   const add = (
     <Link href="/interviews/new" className={buttonVariants({ className: "max-md:h-11" })}>

@@ -4,11 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 
 import { Page } from "@/components/shell/page";
-import { Autocomplete } from "@/components/ui/autocomplete";
 import { Button } from "@/components/ui/button";
-import { ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +15,7 @@ import type { SourceKind } from "@/lib/data/types";
 
 import { saveDraft } from "./actions";
 import { ConfirmDelete } from "./confirm-delete";
+import { DetailsFields, type DetailsHandle, missingDetails, type MissingDetails } from "./details-fields";
 import { claimDraft, type Draft, dropDraft, isEmpty, readDrafts, storeDraft } from "./drafts";
 import { send } from "./send";
 import { kindNames } from "./words";
@@ -37,7 +35,7 @@ const examples: Record<SourceKind, { title: string; body: string }> = {
 /** The most one source holds, in characters as the database counts them. */
 const mostCharacters = 500_000;
 
-type Missing = Partial<Record<"title" | "happenedOn" | "body", string>>;
+type Missing = MissingDetails & { body?: string };
 
 /** Pasting a transcript, or writing an observation or a usage fact. The draft is this browser's until it is saved. */
 export function AddForm({ userId, companies }: { userId: string; companies: string[] }) {
@@ -50,8 +48,7 @@ export function AddForm({ userId, companies }: { userId: string; companies: stri
   const [missing, setMissing] = useState<Missing>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
-  const titleRef = useRef<HTMLInputElement>(null);
-  const dateRef = useRef<HTMLInputElement>(null);
+  const detailsRef = useRef<DetailsHandle>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -94,8 +91,8 @@ export function AddForm({ userId, companies }: { userId: string; companies: stri
     const wrong = whatIsMissing(draft);
     setMissing(wrong);
     setError(null);
-    if (wrong.title) return titleRef.current?.focus();
-    if (wrong.happenedOn) return dateRef.current?.focus();
+    if (wrong.title) return detailsRef.current?.focus("title");
+    if (wrong.happenedOn) return detailsRef.current?.focus("happenedOn");
     if (wrong.body) return bodyRef.current?.focus();
     startSaving(async () => {
       const result = await send(() => saveDraft(userId, draftId, draft));
@@ -104,8 +101,6 @@ export function AddForm({ userId, companies }: { userId: string; companies: stri
       router.push(`/interviews/${result.value}`);
     });
   }
-
-  const known = companies.some((name) => name.trim().toLocaleLowerCase() === draft.company.trim().toLocaleLowerCase());
 
   return (
     <Page
@@ -169,67 +164,16 @@ export function AddForm({ userId, companies }: { userId: string; companies: stri
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <div className="grid items-start gap-step-4 md:grid-cols-[minmax(0,1fr)_16rem_10rem]">
-              <Field data-invalid={Boolean(missing.title)}>
-                <FieldLabel htmlFor={`${formId}-title`}>Title</FieldLabel>
-                <Input
-                  id={`${formId}-title`}
-                  ref={titleRef}
-                  value={draft.title}
-                  onChange={(event) => change({ title: event.target.value })}
-                  placeholder={examples[draft.kind].title}
-                  maxLength={300}
-                  autoComplete="off"
-                  aria-invalid={Boolean(missing.title)}
-                  aria-describedby={`${formId}-title-missing`}
-                />
-                <FieldError id={`${formId}-title-missing`}>{missing.title}</FieldError>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`${formId}-company`}>Customer company</FieldLabel>
-                <Autocomplete
-                  items={companies}
-                  value={draft.company}
-                  onValueChange={(company) => change({ company })}
-                  disabled={saving}
-                  openOnInputClick
-                >
-                  <ComboboxInput
-                    id={`${formId}-company`}
-                    placeholder="Pick one or type a new one"
-                    maxLength={200}
-                    showTrigger={false}
-                    aria-describedby={`${formId}-company-new`}
-                    className="max-md:h-11"
-                  />
-                  <ComboboxContent className="data-empty:hidden">
-                    <ComboboxList>
-                      {(name: string) => (
-                        <ComboboxItem key={name} value={name} className="max-md:min-h-11">
-                          <span className="min-w-0 wrap-anywhere">{name}</span>
-                        </ComboboxItem>
-                      )}
-                    </ComboboxList>
-                  </ComboboxContent>
-                </Autocomplete>
-                <p id={`${formId}-company-new`} className="text-ui text-pretty text-muted-foreground empty:hidden">
-                  {draft.company.trim() && !known ? "New: added when you save" : ""}
-                </p>
-              </Field>
-              <Field data-invalid={Boolean(missing.happenedOn)}>
-                <FieldLabel htmlFor={`${formId}-date`}>Date</FieldLabel>
-                <Input
-                  id={`${formId}-date`}
-                  ref={dateRef}
-                  type="date"
-                  value={draft.happenedOn}
-                  onChange={(event) => change({ happenedOn: event.target.value })}
-                  aria-invalid={Boolean(missing.happenedOn)}
-                  aria-describedby={`${formId}-date-missing`}
-                />
-                <FieldError id={`${formId}-date-missing`}>{missing.happenedOn}</FieldError>
-              </Field>
-            </div>
+            <DetailsFields
+              ref={detailsRef}
+              value={draft}
+              onChange={change}
+              missing={missing}
+              companies={companies}
+              titleExample={examples[draft.kind].title}
+              disabled={saving}
+              className="grid items-start gap-step-4 md:grid-cols-[minmax(0,1fr)_16rem_10rem]"
+            />
             <Field data-invalid={Boolean(missing.body)} className="min-h-0 flex-1">
               <FieldLabel htmlFor={`${formId}-body`}>{bodyLabels[draft.kind]}</FieldLabel>
               <Textarea
@@ -280,10 +224,9 @@ function emptyDraft(): Draft {
   return { kind: "transcript", title: "", company: "", happenedOn: local.toISOString().slice(0, 10), body: "" };
 }
 
-function whatIsMissing({ kind, title, happenedOn, body }: Draft): Missing {
-  const wrong: Missing = {};
-  if (!title.trim()) wrong.title = "Give it a title";
-  if (!happenedOn) wrong.happenedOn = "Say when it happened";
+function whatIsMissing(draft: Draft): Missing {
+  const { kind, body } = draft;
+  const wrong: Missing = missingDetails(draft);
   if (!body.trim()) wrong.body = kind === "transcript" ? "Paste the transcript" : "Write it down";
   // Counting characters is slow, so only a text that could be too long is counted.
   const characters = body.length > mostCharacters ? [...body].length : 0;
