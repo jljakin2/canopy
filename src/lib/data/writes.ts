@@ -28,6 +28,8 @@ const needsPrinciple: Result<never> = { ok: false, error: "Write the principle a
 
 /** Raw input. An observation or a usage fact also becomes one piece, ready for Review. Returns the source's id. */
 export async function createSource(input: {
+  /** A new id made by the browser, so that a save sent again is refused and not doubled. */
+  id?: string;
   kind: SourceKind;
   title: string;
   accountId: string | null;
@@ -41,6 +43,7 @@ export async function createSource(input: {
   const { data, error } = await supabase
     .from("sources")
     .insert({
+      id: input.id,
       workspace_id: workspaceId,
       kind: input.kind,
       title: input.title.trim(),
@@ -84,6 +87,7 @@ export async function keepQuote(input: {
     .select("id")
     .single();
   if (error?.code === "23505") return { ok: false, error: "You have already kept these words." };
+  if (error?.code === "23503") return { ok: false, error: "Those words weren't kept: this interview has been deleted." };
   if (error) return failed(error, "Those words weren't kept: they don't match the transcript. Select them again.");
   return saved(data.id);
 }
