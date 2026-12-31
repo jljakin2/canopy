@@ -34,6 +34,7 @@ function signUpMessage(code: string | undefined) {
   if (code === "email_address_invalid") {
     return "That address can't receive mail. Check it, or use another.";
   }
+  if (code === "signup_disabled") return "New accounts are turned off for now.";
   if (code === "over_email_send_rate_limit" || code === "over_request_rate_limit") return tooMany;
   return "Your account wasn't made. Try again.";
 }
