@@ -6,14 +6,18 @@ import type { PrincipleBasis, ReviewPiece, Spine } from "./types";
 // Readings more than one screen needs. All throw when the database does not answer.
 
 /** The stages that still ask something of someone. */
-export const waitingStages = ["what", "whose", "behind", "belief"] as const;
+export const waitingStages = ["what", "whose", "belief"] as const;
+
+/** With waitingStages. A request waits in its own list, and an opinion or a compliment is kept and is done. */
+export const canWait = "what.is.null,what.eq.happened";
 
 /** How many pieces are waiting to go through the questions. */
 export async function countWaiting(supabase: Client): Promise<number> {
   const { count, error } = await supabase
     .from("review_pieces")
     .select("id", { count: "exact", head: true })
-    .in("stage", waitingStages);
+    .in("stage", waitingStages)
+    .or(canWait);
   if (error) throw error;
   return count ?? 0;
 }
@@ -25,6 +29,7 @@ export async function readWaiting(supabase: Client): Promise<ReviewPiece[]> {
       .from("review_pieces")
       .select("*")
       .in("stage", waitingStages)
+      .or(canWait)
       .order("created_at")
       .order("id")
       .range(from, to),
