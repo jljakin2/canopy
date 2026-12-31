@@ -324,6 +324,7 @@ export type Database = {
           icp_id: string;
           id: string;
           name: string;
+          position: number;
           workspace_id: string;
         };
         ComputedFields: never;
@@ -333,6 +334,7 @@ export type Database = {
           icp_id: string;
           id?: string;
           name: string;
+          position?: number;
           workspace_id: string;
         };
         Update: {
@@ -341,6 +343,7 @@ export type Database = {
           icp_id?: string;
           id?: string;
           name?: string;
+          position?: number;
           workspace_id?: string;
         };
         Relationships: [
@@ -949,6 +952,7 @@ export type Database = {
       order_steps: { Args: { p_journey: string; p_steps: string[] }; Returns: undefined };
       record_decision: {
         Args: {
+          p_id?: string;
           p_kind: string;
           p_note: string;
           p_principles: string[];
@@ -973,6 +977,7 @@ export type Database = {
           p_hurts_person?: string;
           p_hurts_step?: string;
           p_icp: string;
+          p_id?: string;
           p_person?: string;
           p_statement: string;
           p_step?: string;

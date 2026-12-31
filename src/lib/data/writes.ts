@@ -10,6 +10,10 @@ import type { DecisionKind, Result, SourceKind } from "./types";
 // The writes that touch several tables or carry a customer's words. Each is one
 // transaction in the database (supabase/migrations). Writes to a single table
 // belong beside the screen that makes them.
+//
+// `id` is a new id made in the browser (crypto.randomUUID) for the thing being
+// written, and kept until the write is known to have worked. Sending the same
+// write again with it returns the first one, in place of a second copy.
 
 /** Text a form sends, or undefined, which the database reads as not given. */
 const given = (text: string | null | undefined) => text?.trim() || undefined;
@@ -25,9 +29,16 @@ function place(draft: PrincipleDraft) {
 }
 
 const needsPrinciple: Result<never> = { ok: false, error: "Write the principle and say which ICP it is about." };
+const alreadySaved: Result<never> = {
+  ok: false,
+  error: "This was already saved, with something different in it. Reload to see what was saved.",
+};
+const principleTooLong =
+  "That didn't save. A principle can be up to 1,000 characters, and what you write about it up to 10,000.";
 
 /** Raw input. An observation or a usage fact also becomes one piece, ready for Review. Returns the source's id. */
 export async function createSource(input: {
+  id?: string;
   kind: SourceKind;
   title: string;
   accountId: string | null;
@@ -41,6 +52,7 @@ export async function createSource(input: {
   const { data, error } = await supabase
     .from("sources")
     .insert({
+      id: input.id,
       workspace_id: workspaceId,
       kind: input.kind,
       title: input.title.trim(),
@@ -50,7 +62,15 @@ export async function createSource(input: {
     })
     .select("id")
     .single();
-  if (error) return failed(error, "That didn't save. A source can hold up to 500,000 characters.");
+  if (error?.code === "23505" && input.id) {
+    const { data: earlier } = await supabase.from("sources").select("kind, title, body").eq("id", input.id).maybeSingle();
+    const same = earlier?.kind === input.kind && earlier.title === input.title.trim() && earlier.body === body;
+    return same ? saved(input.id) : alreadySaved;
+  }
+  if (error) {
+    const long = error.message.includes("title") ? "Give it a title of 300 characters or fewer." : "It can hold up to 500,000 characters.";
+    return failed(error, `That didn't save. ${long}`);
+  }
   return saved(data.id);
 }
 
@@ -63,6 +83,7 @@ export async function deleteSource(sourceId: string): Promise<Result> {
 
 /** Keeps words from a transcript. Take startAt, endAt and text from quoteRange (src/lib/code-points.ts). Returns the piece's id. */
 export async function keepQuote(input: {
+  id?: string;
   sourceId: string;
   startAt: number;
   endAt: number;
@@ -73,6 +94,7 @@ export async function keepQuote(input: {
   const { data, error } = await supabase
     .from("pieces")
     .insert({
+      id: input.id,
       workspace_id: workspaceId,
       source_id: input.sourceId,
       kind: "quote",
@@ -83,21 +105,37 @@ export async function keepQuote(input: {
     })
     .select("id")
     .single();
-  if (error?.code === "23505") return { ok: false, error: "You have already kept these words." };
+  if (error?.code === "23505") {
+    const { data: earlier } = input.id
+      ? await supabase.from("pieces").select("source_id, start_at, end_at").eq("id", input.id).maybeSingle()
+      : { data: null };
+    const same =
+      earlier?.source_id === input.sourceId && earlier.start_at === input.startAt && earlier.end_at === input.endAt;
+    return same && input.id ? saved(input.id) : { ok: false, error: "You have already kept these words." };
+  }
   if (error) return failed(error, "Those words weren't kept: they don't match the transcript. Select them again.");
   return saved(data.id);
 }
 
-/** The first half of the third question. It cannot be changed afterwards. Returns the belief's id. */
+/** The first half of the third question. It cannot be changed afterwards. Safe to send again. Returns the belief's id. */
 export async function writeBefore(pieceId: string, before: string): Promise<Result<string>> {
-  const { supabase, workspaceId } = await signedIn();
+  const { supabase, workspaceId, userId } = await signedIn();
   if (!before.trim()) return { ok: false, error: "Write what you believed before this." };
   const { data, error } = await supabase
     .from("beliefs")
     .insert({ workspace_id: workspaceId, piece_id: pieceId, before_text: before.trim() })
     .select("id")
     .single();
-  if (error?.code === "23505") return { ok: false, error: "You have already written what you believed before this." };
+  if (error?.code === "23505") {
+    const { data: earlier } = await supabase
+      .from("beliefs")
+      .select("id, before_text")
+      .eq("piece_id", pieceId)
+      .eq("author_id", userId)
+      .maybeSingle();
+    if (earlier?.before_text === before.trim()) return saved(earlier.id);
+    return { ok: false, error: "You have already written what you believed before this." };
+  }
   return error ? failed(error) : saved(data.id);
 }
 
@@ -112,7 +150,7 @@ export type Answer =
     }
   | { effect: "new"; principle: PrincipleDraft };
 
-/** The second half of the third question. Returns the principle's id, or null when there is none. */
+/** The second half of the third question, answered once. Safe to send again. Returns the principle's id, or null when there is none. */
 export async function answerBelief(beliefId: string, now: string, answer: Answer): Promise<Result<string | null>> {
   const { supabase } = await signedIn();
   if (!now.trim()) return { ok: false, error: "Write what you believe now." };
@@ -129,7 +167,14 @@ export async function answerBelief(beliefId: string, now: string, answer: Answer
     ...((answer.effect === "supports" || answer.effect === "contradicts") && { p_principle: answer.principleId }),
     ...(reword && { p_seen: reword.seen, p_statement: given(reword.statement), p_why: given(reword.why) }),
   });
-  if (error) return failed(error, "That didn't save. Only something that happened can support a principle or start one.");
+  if (error) {
+    return failed(
+      error,
+      error.message.startsWith("Only something that happened")
+        ? "That didn't save. Only something that happened can support a principle or start one."
+        : principleTooLong,
+    );
+  }
   return saved(data);
 }
 
@@ -154,32 +199,47 @@ export async function changePrinciple(input: {
     p_belief: input.beliefId,
     p_decision: input.decisionId,
   });
-  return error ? failed(error, "That didn't save. Change the wording first.") : saved(data);
+  if (error) {
+    return failed(
+      error,
+      error.message === "The wording is the same" ? "That didn't save. Change the wording first." : principleTooLong,
+    );
+  }
+  return saved(data);
 }
 
 /** Writes a principle as a bet. Returns its id. */
-export async function createPrinciple(draft: PrincipleDraft): Promise<Result<string>> {
+export async function createPrinciple(draft: PrincipleDraft, id?: string): Promise<Result<string>> {
   const { supabase, workspaceId } = await signedIn();
   if (!draft.statement.trim() || !draft.icpId) return needsPrinciple;
+  const row = {
+    statement: draft.statement.trim(),
+    icp_id: draft.icpId,
+    person_id: draft.personId,
+    step_id: draft.stepId,
+    hurts_person_id: draft.hurtsPersonId,
+    hurts_step_id: draft.hurtsStepId,
+  };
   const { data, error } = await supabase
     .from("principles")
-    .insert({
-      workspace_id: workspaceId,
-      statement: draft.statement.trim(),
-      icp_id: draft.icpId,
-      person_id: draft.personId,
-      step_id: draft.stepId,
-      hurts_person_id: draft.hurtsPersonId,
-      hurts_step_id: draft.hurtsStepId,
-    })
+    .insert({ id, workspace_id: workspaceId, ...row })
     .select("id")
     .single();
-  return error ? failed(error) : saved(data.id);
+  if (error?.code === "23505" && id) {
+    const { data: earlier } = await supabase
+      .from("principles")
+      .select("statement, icp_id, person_id, step_id, hurts_person_id, hurts_step_id")
+      .eq("id", id)
+      .maybeSingle();
+    const same = earlier && (Object.keys(row) as (keyof typeof row)[]).every((column) => earlier[column] === row[column]);
+    return same ? saved(id) : alreadySaved;
+  }
+  return error ? failed(error, principleTooLong) : saved(data.id);
 }
 
 /**
  * What was really behind a request and what showed it: a new observation that
- * then goes through the questions. The request stays word for word. Returns the new piece's id.
+ * then goes through the questions. The request stays word for word. Safe to send again. Returns the new piece's id.
  */
 export async function resolveRequest(input: {
   pieceId: string;
@@ -200,11 +260,12 @@ export async function resolveRequest(input: {
     p_shown_by: input.shownBy.trim(),
     p_happened_on: input.happenedOn,
   });
-  return error ? failed(error, "That didn't save. This request may already have been explained.") : saved(data);
+  return error ? failed(error, error.message.startsWith("Only a request") ? "That didn't save. This is no longer marked as a request." : undefined) : saved(data);
 }
 
 /** A decision with the principles it relied on. Returns its id. */
 export async function recordDecision(input: {
+  id?: string;
   title: string;
   kind: DecisionKind;
   note: string;
@@ -218,12 +279,17 @@ export async function recordDecision(input: {
     p_kind: input.kind,
     p_note: input.note.trim(),
     p_principles: input.principleIds,
+    p_id: input.id,
   });
   return error ? failed(error) : saved(data);
 }
 
 /** The principle nobody had, written because a decision missed. The decision must be marked missed first. Returns its id. */
-export async function writeMissingPrinciple(decisionId: string, draft: PrincipleDraft): Promise<Result<string>> {
+export async function writeMissingPrinciple(
+  decisionId: string,
+  draft: PrincipleDraft,
+  id?: string,
+): Promise<Result<string>> {
   const { supabase } = await signedIn();
   if (!draft.statement.trim() || !draft.icpId) return needsPrinciple;
   const { data, error } = await supabase.rpc("write_missing_principle", {
@@ -231,8 +297,9 @@ export async function writeMissingPrinciple(decisionId: string, draft: Principle
     p_statement: draft.statement.trim(),
     ...place(draft),
     p_icp: draft.icpId,
+    p_id: id,
   });
-  return error ? failed(error) : saved(data);
+  return error ? failed(error, principleTooLong) : saved(data);
 }
 
 /** Puts a journey's steps in this order. */

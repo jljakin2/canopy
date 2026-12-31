@@ -11,3 +11,4 @@ Date: 2026-12-31. Steps 1 to 5 of the build order, asked for together.
 - **`was_missing` beside `was_wrong`:** a principle written after a miss was not one the decision relied on.
 - **The question a piece waits on, and what a principle rests on, are database views,** so every screen agrees.
 - **Customers' words are set in Literata,** through one component. Rejected: quotation marks added on screen, which are not the customer's.
+- **A write can be sent again safely.** The browser makes the id, and the same write returns the first one. A belief is answered once.

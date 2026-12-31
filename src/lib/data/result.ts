@@ -15,6 +15,14 @@ export function failed(error: PostgrestError, refused = "That didn't save. Check
     return { ok: false, error: "This principle was reworded since you opened it. Reload to see the new wording." };
   }
   if (error.code === "PT404") return { ok: false, error: "This is no longer here. It may have been deleted." };
+  // The same id or question, already written with something else in it.
+  if (error.code === "PT412") {
+    return { ok: false, error: "This was already saved, with something different in it. Reload to see what was saved." };
+  }
+  // It points at a row that is gone. Deleting a row that others point at has the same code, and is `refused`.
+  if (error.code === "23503" && !error.details?.includes("still referenced")) {
+    return { ok: false, error: "That didn't save: something it refers to has been deleted. Reload and try again." };
+  }
   // Class 23: a rule about what a row may hold.
   if (error.code?.startsWith("23")) return { ok: false, error: refused };
   console.error("A write failed", error.code);

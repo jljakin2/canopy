@@ -54,10 +54,13 @@ export function Page({
   );
 }
 
+// `relative` on everything that scrolls: sr-only text is placed absolutely, and
+// would otherwise stretch the page outside its scroller.
+
 /** Content that scrolls as one. `reading` holds text to a comfortable width; `full` is for tables and columns. */
 export function PageBody({ width = "full", children }: { width?: "full" | "reading"; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div
         className={cn(
           "flex w-full flex-1 flex-col gap-step-6 p-step-4 md:p-step-5",
@@ -72,7 +75,7 @@ export function PageBody({ width = "full", children }: { width?: "full" | "readi
 
 /** Regions side by side, each scrolling by itself. On a phone and a small tablet they follow one another. */
 export function Panes({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">{children}</div>;
+  return <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">{children}</div>;
 }
 
 const paneWidths = {
@@ -96,7 +99,7 @@ export function Pane({
   children: React.ReactNode;
 }) {
   return (
-    <section aria-label={label} className={cn("lg:min-h-0 lg:overflow-y-auto", paneWidths[as], className)}>
+    <section aria-label={label} className={cn("relative lg:min-h-0 lg:overflow-y-auto", paneWidths[as], className)}>
       {children}
     </section>
   );

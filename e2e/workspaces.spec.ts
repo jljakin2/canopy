@@ -121,6 +121,7 @@ test("a second account and a signed-out visitor change nothing of the first's", 
       ["resolve_request", { p_piece: ids.request, p_title: "Mine", p_really: "Mine", p_shown_by: "Mine" }],
       ["answer_belief", { p_belief: ids.belief, p_now: "Mine" }],
       ["write_missing_principle", { p_decision: ids.decision, p_statement: "Mine", p_icp: ids.icp }],
+      ["record_decision", { p_workspace: second.workspaceId, p_title: "Show faults", p_kind: "product", p_note: "", p_principles: [], p_id: ids.decision }],
       ["record_decision", { p_workspace: first.workspaceId, p_title: "Mine", p_kind: "product", p_note: "", p_principles: [] }],
     ];
     for (const [name, args] of calls) {

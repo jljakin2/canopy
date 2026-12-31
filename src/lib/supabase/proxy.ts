@@ -1,9 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
-import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { supabaseEnv } from "./env";
 import { timedFetch } from "./timed-fetch";
+import { couldNotCheck } from "./unreachable";
 
 // Pages for people who are not signed in: a signed-in person is sent to Review.
 const signedOutPages = ["/sign-in", "/sign-up"];
@@ -35,12 +35,12 @@ export async function updateSession(request: NextRequest) {
   // Nothing may run between creating the client and this call, or sessions
   // can be dropped at random.
   const { data, unreachable } = await supabase.auth.getClaims().then(
-    (answer) => ({ data: answer.data, unreachable: isAuthRetryableFetchError(answer.error) }),
+    (answer) => ({ data: answer.data, unreachable: couldNotCheck(answer.error) }),
     () => ({ data: null, unreachable: true }),
   );
   const signedIn = Boolean(data?.claims);
   const { pathname } = request.nextUrl;
-  const isPublic = signedOutPages.includes(pathname) || pathname === "/auth/confirm";
+  const isPublic = [...signedOutPages, "/auth/confirm", "/sign-out"].includes(pathname);
 
   function send(to: "redirect" | "rewrite", path: string) {
     const target = request.nextUrl.clone();
@@ -55,6 +55,8 @@ export async function updateSession(request: NextRequest) {
   // The service not answering is not the same as signed out: the page says it
   // could not load, at the same address, and can be tried again.
   if (unreachable && !isPublic) {
+    // A save goes on to its server function, which fails without losing the page (signed-in.ts).
+    if (request.method !== "GET" && request.method !== "HEAD") return response;
     const sent = send("rewrite", "/unreachable");
     sent.headers.set("Cache-Control", "private, no-store");
     return sent;
