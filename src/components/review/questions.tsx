@@ -5,7 +5,6 @@ import { useId, useState } from "react";
 
 import { answerWhat, answerWhose, finishPiece, parkQuestion } from "@/lib/review/actions";
 import type { BelievedPrinciple, QueuePiece } from "@/lib/review/queries";
-import { readQuotedTurns } from "@/components/interviews/transcript";
 import { PlaceFields } from "@/components/spine/place-fields";
 import { PrincipleFields, principleTest } from "@/components/spine/principle-fields";
 import { Button } from "@/components/ui/button";
@@ -73,18 +72,9 @@ export function WhatQuestion({ piece, draft, change, focus, onSaved }: Asked & {
   );
 }
 
-/** A title for what was behind a request: its first words, exactly as they were said. */
-function titleBehind({ kind, text, speaker }: QueuePiece) {
-  const [{ wordsFrom, to }] = readQuotedTurns(text, speaker).turns;
-  const words = text.slice(wordsFrom, to).trim() || text;
-  let start = "";
-  for (const { segment } of new Intl.Segmenter(undefined, { granularity: "word" }).segment(words)) {
-    if (segment.includes("\n") || start.length + segment.length > 60) break;
-    start += segment;
-  }
-  start = start.trim() || [...words].slice(0, 60).join("");
-  const shown = start === words ? words : `${start.replace(/[\s\p{P}]+$/u, "")}…`;
-  return kind === "quote" ? `Behind “${shown}”` : `Behind: ${shown}`;
+/** A title for what was behind a request. Not the customer's words, which must go when their interview is deleted. */
+function titleBehind({ source_title }: QueuePiece) {
+  return [...`Behind a request: ${source_title}`].slice(0, 300).join("");
 }
 
 /** What was behind a request. Its answer is a new observation, never a change to the request. */
