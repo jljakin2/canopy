@@ -1,12 +1,17 @@
 # Canopy
 
-Canopy is a tool for user discovery. It ties customer profiles to user journeys, to the problems found in interviews, to the roadmap, so anyone can open a roadmap item and see the customers' own words under it. Read `docs/product.md` before any product work and `docs/design.md` before any screen.
+Canopy is a tool for user discovery. It takes in raw customer feedback and usage, and puts it through a few opinionated questions that make a team think. What they come to understand is kept as principles about the customer's life, which product and marketing decisions are checked against. Read `docs/product.md` before any product work and `docs/design.md` before any screen.
 
 This file holds the owner's direction. Agents never change it, `docs/product.md`, or `.claude/` by their own choice. When the owner states a direction or a rule in a session, the agent writes it in for them, in a pull request, and says what it wrote. The owner does not edit files.
 
 ## The one product rule
 
-No claim without a quote. Everything Canopy says about a customer opens to that customer's exact words. The assistant may find quotes and suggest where they belong; a person accepts or rejects each one. It never alters a quote, never adds to the tree by itself and never decides what to build. A feature that breaks this is out of scope, whatever the card says. Stop and say so.
+Canopy makes people think and never thinks for them. A clearer human mind is the point; the artifacts serve it.
+
+- **No claim without its source.** Every principle shows what it rests on: customer words, usage, our own observation, or a bet. Only a customer's exact words ever appear as a quote, and each quote opens to its place in the transcript.
+- **The assistant sorts; a person believes.** It may find pieces, suggest where they belong, point out contradictions and ask questions. A person accepts or rejects each suggestion. It never alters a quote, never writes a belief, principle, ICP or journey, never adds anything by itself and never decides what to build.
+
+A feature that breaks this is out of scope, whatever the card says. Stop and say so.
 
 ## Real customer data stays out of this repository
 
@@ -81,7 +86,7 @@ The product must not look like a vibe-coded app. The owner's direction is in `do
 - Show design work as images in the conversation, never as a file path for the owner to open. Show a logo or a screen in the real places it will be used (the site, a phone, the desktop app, the landing page, an ad), not on an abstract test board.
 - Screens are judged at the owner's size, 2000px wide and dark, and on a phone, with test data shaped like real interviews: long, messy, with several speakers.
 - A screen shows its content first. Occasional tools open from the bar, a menu or a panel.
-- Polish rounds go to the roadmap item page and the screens where quotes are read and placed. Any other screen gets one critic pass and ships.
+- Polish rounds go to the filters and the screens where quotes are read and placed. Any other screen gets one critic pass and ships.
 
 ## Checks
 
