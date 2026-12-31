@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { redirect } from "next/navigation";
 
 import { storedBody } from "@/lib/code-points";
-import { failed, saved } from "@/lib/data/result";
+import { changedElsewhere, failed, saved } from "@/lib/data/result";
 import type { Result } from "@/lib/data/types";
 import { createSource, deleteSource } from "@/lib/data/writes";
 import type { Client } from "@/lib/supabase/server";
@@ -43,21 +43,40 @@ export async function saveDraft(userId: string, draftId: string, draft: Draft): 
   return data?.length ? saved(id) : result;
 }
 
-/** Corrects what was written about a source. `changed` holds only what the person changed. */
-export async function correctDetails(id: string, changed: Partial<Details>): Promise<Result> {
+/**
+ * Corrects what was written about a source. `changed` holds only what the person
+ * changed, and `seen` what it said on their screen: newer details are never
+ * written over unread. Safe to send again.
+ */
+export async function correctDetails(id: string, seen: Details, changed: Partial<Details>): Promise<Result> {
   const { supabase, workspaceId } = await signedIn();
   const { title, company, happenedOn } = changed;
   if (title !== undefined && !title.trim()) return { ok: false, error: "Give it a title." };
+  const found = await supabase.from("sources").select("title, happened_on, account_id, accounts(name)").eq("id", id).maybeSingle();
+  if (found.error) return failed(found.error);
+  if (!found.data) return deleted;
+  const now = found.data;
+  const customer = now.accounts?.name ?? "";
+  // What was sent may be there already, from a try whose answer was lost.
+  const newer =
+    (title !== undefined && ![seen.title, title.trim()].includes(now.title)) ||
+    (happenedOn !== undefined && ![seen.happenedOn, happenedOn].includes(now.happened_on)) ||
+    (company !== undefined && customer !== seen.company && !sameName(customer, company));
+  if (newer) return changedElsewhere();
   const account = company === undefined ? null : await accountFor(supabase, workspaceId, company);
   if (account && !account.ok) return account;
+  // Only if nobody has changed it since it was read above.
   const { data, error } = await supabase
     .from("sources")
     .update({ title: title?.trim(), happened_on: happenedOn, account_id: account?.value })
-    .eq("id", id)
+    .match({ id, title: now.title, happened_on: now.happened_on })
+    .filter("account_id", now.account_id ? "eq" : "is", now.account_id)
     .select("id");
   if (error) return failed(error);
-  return data.length > 0 ? saved(undefined) : { ok: false, error: "That didn't save: this has been deleted." };
+  return data.length > 0 ? saved(undefined) : changedElsewhere();
 }
+
+const deleted: Result<never> = { ok: false, error: "That didn't save: this has been deleted." };
 
 /** The customer company with this name, added when it is new. Null when there is no name. */
 async function accountFor(supabase: Client, workspaceId: string, name: string): Promise<Result<string | null>> {

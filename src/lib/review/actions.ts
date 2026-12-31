@@ -73,13 +73,9 @@ export async function readBelieved(pieceId: string): Promise<Result<BelievedPrin
   }
 }
 
-/** The second half of the third question. Returns the principle as it stands after it. */
+/** The second half of the third question. Safe to send again. Returns the principle as it stands after it. */
 export async function finishPiece(beliefId: string, now: string, answer: Answer): Promise<Result<PrincipleBasis | null>> {
   const { supabase } = await signedIn();
-  const { data: belief } = await supabase.from("beliefs").select("now_text").eq("id", beliefId).maybeSingle();
-  if (belief?.now_text) {
-    return { ok: false, error: "This is already answered, perhaps in another tab. Reload to see the answer." };
-  }
   const answered = await answerBelief(beliefId, now, answer);
   if (!answered.ok || !answered.value) return answered as Result<null>;
   // The answer is saved. Failing to read this back only leaves the principle out of what is shown next.
@@ -96,7 +92,10 @@ export type Finished = {
 /** A finished piece's answers, to read. */
 export async function readFinished(pieceId: string): Promise<Result<Finished>> {
   try {
-    const { supabase } = await signedIn();
+    const { supabase, piece } = await readPiece(pieceId);
+    if (!piece) return gone;
+    // One that can still be answered again must not be given anything to go by.
+    if (piece.stage !== "done") return { ok: true, value: { change: null, behind: null } };
     const [change, behind] = await Promise.all([
       readMindChange(supabase, pieceId),
       supabase.from("pieces").select("id, text, shown_by").eq("resolves_piece_id", pieceId).maybeSingle(),

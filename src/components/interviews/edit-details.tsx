@@ -14,11 +14,14 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
+import { formatDate } from "@/lib/dates";
 
 import { correctDetails } from "./actions";
 import { DetailsFields, type DetailsHandle, missingDetails, type MissingDetails } from "./details-fields";
 import type { Details } from "./drafts";
 import { send } from "./send";
+
+const labels: Record<keyof Details, string> = { title: "Title", company: "Customer company", happenedOn: "Date" };
 
 /** Corrects the title, customer company and date. The text itself never changes. */
 export function EditDetails({
@@ -35,12 +38,22 @@ export function EditDetails({
   const fields = useRef<DetailsHandle>(null);
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(details);
+  /** How they were when this was opened. */
+  const [from, setFrom] = useState(details);
   const [missing, setMissing] = useState<MissingDetails>({});
   const [error, setError] = useState<string | null>(null);
+  /** Fields sent once with no word on whether they were saved. */
+  const [tried, setTried] = useState<(keyof Details)[]>([]);
   const [saving, startSaving] = useTransition();
 
   // A page left behind keeps its state: coming back must not find this still open.
   useLayoutEffect(() => () => setOpen(false), []);
+
+  const changed = (Object.keys(details) as (keyof Details)[]).filter(
+    (key) => value[key].trim() !== from[key] || tried.includes(key),
+  );
+  /** What was changed here and, meanwhile, elsewhere. */
+  const clashes = changed.filter((key) => details[key] !== from[key] && details[key] !== value[key].trim());
 
   function save() {
     if (saving) return;
@@ -50,14 +63,15 @@ export function EditDetails({
     if (wrong.title) return fields.current?.focus("title");
     if (wrong.happenedOn) return fields.current?.focus("happenedOn");
     // Only what was changed is sent, so that a correction made in another tab stands.
-    const changed = Object.fromEntries(
-      Object.entries(value).filter(([key, now]) => now.trim() !== details[key as keyof Details]),
-    ) as Partial<Details>;
-    if (Object.keys(changed).length === 0) return setOpen(false);
+    if (changed.length === 0) return setOpen(false);
+    const sent: Partial<Details> = Object.fromEntries(changed.map((key) => [key, value[key]]));
     startSaving(async () => {
-      const result = await send(() => correctDetails(sourceId, changed));
+      const result = await send(() => correctDetails(sourceId, details, sent));
       if (result.ok) setOpen(false);
-      else setError(result.error);
+      else {
+        setTried(changed);
+        setError(result.error);
+      }
     });
   }
 
@@ -68,6 +82,8 @@ export function EditDetails({
         if (saving) return;
         if (next) {
           setValue(details);
+          setFrom(details);
+          setTried([]);
           setMissing({});
           setError(null);
         }
@@ -105,6 +121,23 @@ export function EditDetails({
             <p role="alert" className="text-ui text-pretty text-destructive">
               {error}
             </p>
+          )}
+          {clashes.length > 0 && !saving && (
+            <div className="flex flex-col gap-step-2 text-ui">
+              <p role="status" className="text-pretty text-muted-foreground">
+                {!error && "This was changed elsewhere after you opened it. "}Saving now replaces it with yours. It says:
+              </p>
+              <dl className="flex flex-col gap-step-1">
+                {clashes.map((key) => (
+                  <div key={key} className="flex gap-step-2">
+                    <dt className="shrink-0 text-muted-foreground">{labels[key]}</dt>
+                    <dd className="min-w-0 wrap-anywhere">
+                      {(key === "happenedOn" ? formatDate(details[key]) : details[key]) || "None"}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           )}
           <DialogFooter>
             <DialogClose render={<Button variant="outline" className="max-md:h-11" />} disabled={saving}>

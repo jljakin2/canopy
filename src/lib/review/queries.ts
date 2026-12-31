@@ -1,5 +1,5 @@
 import { readSpine, readWaiting } from "@/lib/data/queries";
-import type { Effect, PrincipleBasis, ReviewPiece, Spine } from "@/lib/data/types";
+import type { Bearing, Effect, PrincipleBasis, ReviewPiece, Spine } from "@/lib/data/types";
 import type { signedIn } from "@/lib/supabase/signed-in";
 
 type Session = Awaited<ReturnType<typeof signedIn>>;
@@ -37,7 +37,7 @@ export type ReviewData = {
   /** Which ICP each customer company belongs to. */
   accountIcps: Record<string, string>;
   hasSources: boolean;
-  /** Only when nothing waits: it would show what is believed to someone about to be asked. */
+  /** Only when no piece is in view and none is unanswered: it would show what is believed to someone about to be asked. */
   recent: MindChange[];
 };
 
@@ -66,7 +66,20 @@ function finished(supabase: Client) {
     .or("stage.eq.done,what.in.(opinion,compliment)");
 }
 
-/** Everything Review shows. What was already believed is not in it: readBelieved gives that, once it is earned. */
+/** Opinions and compliments. They are in Finished, but can still be answered again. */
+function asides(supabase: Client) {
+  return supabase
+    .from("review_pieces")
+    .select("*", { count: "exact" })
+    .in("what", ["opinion", "compliment"])
+    .neq("stage", "done");
+}
+
+/**
+ * Everything Review shows. What was already believed is not in it: readBelieved
+ * gives that, once it is earned. Nor, while the piece in view can still come to
+ * that question, is anything a principle rests on, which finished pieces are.
+ */
 export async function readReview(
   { supabase, userId }: Session,
   asked: { pieceId: string | null; list: ListName | null },
@@ -93,16 +106,20 @@ export async function readReview(
   if (error) throw error;
 
   const openedPiece = (opened?.data ?? null) as ReviewPiece | null;
-  // Finished pieces are evidence. They stay out of the answer while the piece in view is still waiting.
   const openedList = openedPiece && listOf(openedPiece);
-  const list = openedList === "waiting" ? "waiting" : (asked.list ?? openedList ?? "waiting");
+  const unfinished = openedPiece !== null && openedPiece.stage !== "done";
+  const ownList = openedList === "waiting" || (unfinished && asked.list === "finished");
+  const list = (ownList ? openedList : (asked.list ?? openedList)) ?? "waiting";
 
   let rows: ReviewPiece[];
   if (list === "waiting") rows = waiting;
   else if (list === "requests") rows = requestRows.data as ReviewPiece[];
   else if (list === "ask") rows = parkedRows.data as ReviewPiece[];
   else {
-    const { data, error } = await finished(supabase).order("created_at", { ascending: false }).order("id").limit(finishedLimit);
+    const { data, error } = await (unfinished ? asides(supabase) : finished(supabase))
+      .order("created_at", { ascending: false })
+      .order("id")
+      .limit(finishedLimit);
     if (error) throw error;
     rows = data as ReviewPiece[];
   }
@@ -124,6 +141,7 @@ export async function readReview(
     };
   };
 
+  const unanswered = waiting.length + (requestRows.count ?? 0) + (parkedRows.count ?? 0);
   return {
     userId,
     list,
@@ -138,7 +156,7 @@ export async function readReview(
     spine,
     accountIcps: Object.fromEntries(accounts.data!.map(({ id, icp_id }) => [id, icp_id!])),
     hasSources: sources.data!.length > 0,
-    recent: list === "waiting" && waiting.length === 0 ? await readMindChanges(supabase) : [],
+    recent: list === "waiting" && unanswered === 0 && !asked.pieceId ? await readMindChanges(supabase) : [],
   };
 }
 
@@ -195,24 +213,25 @@ export type BelievedPrinciple = {
   evidence: (Pick<
     ReviewPiece,
     "id" | "kind" | "text" | "speaker" | "account_name" | "happened_on" | "source_id" | "source_title"
-  > & { effect: Effect })[];
+  > & { bearing: Bearing })[];
 };
 
 /** The principles of a piece's ICP, nearest to its place first, with what each rests on. */
 export async function readPrinciplesNear(supabase: Client, piece: ReviewPiece): Promise<BelievedPrinciple[]> {
   if (!piece.icp_id) return [];
-  const [principles, beliefs] = await Promise.all([
+  const [principles, evidence] = await Promise.all([
     supabase.from("principle_basis").select("*").eq("icp_id", piece.icp_id).order("created_at"),
     supabase
-      .from("beliefs")
+      .from("principle_evidence")
       .select(
-        `principle_id, effect, principles!inner(icp_id),
+        `principle_id, bearing, principles!inner(icp_id),
         review_pieces!beliefs_workspace_id_piece_id_fkey(id, kind, text, speaker, account_name, happened_on, source_id, source_title)`,
       )
       .eq("principles.icp_id", piece.icp_id)
+      .neq("bearing", "earlier")
       .order("answered_at", { ascending: false }),
   ]);
-  const error = principles.error ?? beliefs.error;
+  const error = principles.error ?? evidence.error;
   if (error) throw error;
 
   const nearness = (principle: PrincipleBasis): Nearness => {
@@ -225,9 +244,9 @@ export async function readPrinciplesNear(supabase: Client, piece: ReviewPiece): 
     .map((principle) => ({
       principle,
       nearness: nearness(principle),
-      evidence: beliefs
+      evidence: evidence
         .data!.filter(({ principle_id }) => principle_id === principle.id)
-        .map(({ effect, review_pieces }) => ({ ...review_pieces, effect }) as BelievedPrinciple["evidence"][number]),
+        .map(({ bearing, review_pieces }) => ({ ...review_pieces, bearing }) as BelievedPrinciple["evidence"][number]),
     }))
     .sort((a, b) => order.indexOf(a.nearness) - order.indexOf(b.nearness));
 }

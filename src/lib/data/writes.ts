@@ -4,7 +4,7 @@ import { storedBody } from "@/lib/code-points";
 import { signedIn } from "@/lib/supabase/signed-in";
 
 import type { PrincipleDraft } from "./principles";
-import { alreadySaved, failed, saved } from "./result";
+import { alreadySaved, changedElsewhere, failed, saved } from "./result";
 import type { DecisionKind, Result, SourceKind } from "./types";
 
 // The writes that touch several tables or carry a customer's words. Each is one
@@ -302,6 +302,23 @@ export async function writeMissingPrinciple(
     p_id: id,
   });
   return error ? failed(error, principleTooLong) : saved(data);
+}
+
+/** Changes a text edited where it stands, if it still says `seen`. Safe to send again. */
+export async function editText(
+  input: { table: string; column: string; id: string; seen: string; text: string },
+  refused: string,
+): Promise<Result> {
+  const { supabase } = await signedIn();
+  const { data, error } = await supabase.rpc("edit_text", {
+    p_table: input.table,
+    p_column: input.column,
+    p_id: input.id,
+    p_seen: input.seen,
+    p_text: input.text,
+  });
+  if (error) return failed(error, refused);
+  return data === input.text ? saved(undefined) : changedElsewhere();
 }
 
 /** Puts a journey's steps in this order. */

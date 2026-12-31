@@ -5,13 +5,13 @@ import { redirect } from "next/navigation";
 
 import { alreadySaved, failed, saved } from "@/lib/data/result";
 import type { Result } from "@/lib/data/types";
+import { editText } from "@/lib/data/writes";
 import { signedIn } from "@/lib/supabase/signed-in";
 
 // Writing down an ICP, its people and its journeys. Each write touches one table,
 // except ordering steps, which is in src/lib/data/writes.ts.
 
 const tooLong = "That didn't save. A name can be up to 200 characters, and a description up to 10,000.";
-const gone: Result<never> = { ok: false, error: "This is no longer here. It may have been deleted." };
 const unnamed: Result<never> = { ok: false, error: "Write a name first." };
 
 /** A name is one line, however it was pasted. */
@@ -91,29 +91,20 @@ export async function addStep(id: string, icpId: string, journeyId: string, type
   return added(error);
 }
 
+// `seen` is the text the person started from. Newer text is never written over unread.
+
 export async function rename(
   table: "icps" | "people" | "journeys" | "steps",
   id: string,
+  seen: string,
   typed: string,
 ): Promise<Result> {
-  const { supabase } = await signedIn();
   const name = oneLine(typed);
-  if (!name) return unnamed;
-  const { data, error } = await supabase.from(table).update({ name }).eq("id", id).select("id").maybeSingle();
-  if (error) return failed(error, tooLong);
-  return data ? saved(undefined) : gone;
+  return name ? editText({ table, column: "name", id, seen, text: name }, tooLong) : unnamed;
 }
 
-export async function describe(table: "icps" | "people", id: string, typed: string): Promise<Result> {
-  const { supabase } = await signedIn();
-  const { data, error } = await supabase
-    .from(table)
-    .update({ description: typed.trim() })
-    .eq("id", id)
-    .select("id")
-    .maybeSingle();
-  if (error) return failed(error, tooLong);
-  return data ? saved(undefined) : gone;
+export async function describe(table: "icps" | "people", id: string, seen: string, typed: string): Promise<Result> {
+  return editText({ table, column: "description", id, seen, text: typed.trim() }, tooLong);
 }
 
 /** Puts an ICP's people or journeys in this order. */

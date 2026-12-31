@@ -3,7 +3,7 @@
 import type { Icp } from "@/lib/data/types";
 
 import { deleteIcp, describe, rename } from "./actions";
-import { EditInPlace, nameKey, startEditing } from "./edit-in-place";
+import { EditInPlace, nameKey, useStartEditing } from "./edit-in-place";
 import { ItemMenu } from "./item-menu";
 
 export function IcpHeader({ icp }: { icp: Icp }) {
@@ -14,7 +14,7 @@ export function IcpHeader({ icp }: { icp: Icp }) {
           draftKey={nameKey(icp.id)}
           label="ICP name"
           value={icp.name}
-          save={(name) => rename("icps", icp.id, name)}
+          save={(seen, name) => rename("icps", icp.id, seen, name)}
           size="title"
           tone="title"
         />
@@ -24,7 +24,7 @@ export function IcpHeader({ icp }: { icp: Icp }) {
         label="What their working life is like"
         value={icp.description}
         placeholder="What is their working life like?"
-        save={(text) => describe("icps", icp.id, text)}
+        save={(seen, text) => describe("icps", icp.id, seen, text)}
         multiline
         size="body"
         tone="quiet"
@@ -34,6 +34,7 @@ export function IcpHeader({ icp }: { icp: Icp }) {
 }
 
 export function IcpMenu({ icp, principles }: { icp: Icp; principles: number }) {
+  const startEditing = useStartEditing();
   return (
     <ItemMenu
       name={icp.name}

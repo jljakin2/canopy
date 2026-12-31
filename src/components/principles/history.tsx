@@ -70,12 +70,16 @@ function Side({ label, wording, belief, earlier }: { label: string; wording?: st
 
 const effects = { supports: "Supported it", contradicts: "Contradicted it", new: "Started it" };
 
-function Moved({ turn: { moved, why, first } }: { turn: Turn }) {
+function Moved({ turn: { moved, before, why, first } }: { turn: Turn }) {
   return (
     <>
       {moved?.by === "evidence" && (
         <>
-          {moved.held.effect && <p className="text-ui font-medium">{effects[moved.held.effect]}</p>}
+          {moved.held.effect && (
+            <p className="text-ui font-medium text-pretty">
+              {moved.held.effect === "contradicts" && (before.wording || moved.held.bearing !== "contradicts") ? "Contradicted the earlier wording" : effects[moved.held.effect]}
+            </p>
+          )}
           <HeldEvidence held={moved.held} />
         </>
       )}

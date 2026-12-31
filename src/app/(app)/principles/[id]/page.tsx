@@ -39,8 +39,9 @@ async function Principle({ params }: Pick<PageProps<"/principles/[id]">, "params
   if (!found) notFound();
   const { principle, held, turns, decisions } = found;
 
-  const supports = held.filter(({ effect }) => effect !== "contradicts");
-  const contradicts = held.filter(({ effect }) => effect === "contradicts");
+  const supports = held.filter(({ bearing }) => bearing === "holds");
+  const contradicts = held.filter(({ bearing }) => bearing === "contradicts");
+  const earlier = held.filter(({ bearing }) => bearing === "earlier");
   const place = placeNames(spine, principle);
   const customers = distinct(supports.map(({ piece }) => piece.account_name));
   const heardIn = distinct(supports.map(({ piece }) => spine.find((icp) => icp.id === piece.icp_id)?.name ?? null));
@@ -89,19 +90,26 @@ async function Principle({ params }: Pick<PageProps<"/principles/[id]">, "params
           <Reword principleId={id} statement={principle.statement} />
         </div>
 
-        <section className="flex flex-col gap-step-4">
-          <h2 className="text-title text-balance">How it changed</h2>
-          <History turns={turns} userId={userId} />
-        </section>
-
         <div className="grid gap-x-step-7 gap-y-step-6 lg:grid-cols-2">
           <PageSection title={isBet(principle) ? "What it rests on" : `What it rests on (${supports.length})`}>
             <EvidenceList held={supports} none="Nothing yet. It is a bet." />
           </PageSection>
           <PageSection title={contradicts.length > 0 ? `What contradicts it (${contradicts.length})` : "What contradicts it"}>
             <EvidenceList held={contradicts} none="Nothing so far." />
+            {earlier.length > 0 && (
+              <div className="pt-step-4">
+                <PageSection title={`What contradicted an earlier wording (${earlier.length})`}>
+                  <EvidenceList held={earlier} />
+                </PageSection>
+              </div>
+            )}
           </PageSection>
         </div>
+
+        <section className="flex flex-col gap-step-4">
+          <h2 className="text-title text-balance">How it changed</h2>
+          <History turns={turns} userId={userId} />
+        </section>
 
         <PageSection title="Decisions">
           {decisions.length === 0 ? (
@@ -151,13 +159,16 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function EvidenceList({ held, none }: { held: Held[]; none: string }) {
+function EvidenceList({ held, none }: { held: Held[]; none?: string }) {
   if (held.length === 0) return <p className="text-ui text-muted-foreground">{none}</p>;
   return (
     <ul className="flex flex-col divide-y border-t">
       {held.map((one) => (
-        <li key={one.id} className="py-step-4">
+        <li key={one.id} className="flex flex-col gap-step-3 py-step-4">
           <HeldEvidence held={one} />
+          {one.bearing === "earlier" && (
+            <p className="text-ui text-pretty wrap-anywhere text-muted-foreground">It said then: {one.contradicted_wording}</p>
+          )}
         </li>
       ))}
     </ul>

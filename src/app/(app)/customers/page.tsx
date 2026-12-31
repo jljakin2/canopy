@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DraftsOf } from "@/components/customers/drafts";
 import { IcpForm, NewIcp } from "@/components/customers/new-icp";
 import { Page, PageBody, PageSkeleton } from "@/components/shell/page";
 import { LinkedRow, RowLink } from "@/components/shell/row-link";
@@ -20,12 +21,22 @@ export default function CustomersPage() {
 }
 
 async function Customers() {
-  const { supabase, workspaceId } = await signedIn();
+  const { supabase, workspaceId, userId } = await signedIn();
   const [spine, principles] = await Promise.all([readSpine(supabase), readPrinciples(supabase)]);
-  if (spine.length === 0) return <FirstIcp workspaceId={workspaceId} />;
+  if (spine.length === 0) {
+    return (
+      <DraftsOf userId={userId}>
+        <FirstIcp workspaceId={workspaceId} />
+      </DraftsOf>
+    );
+  }
 
   return (
-    <Page title="Customers" actions={<NewIcp workspaceId={workspaceId} />}>
+    <Page title="Customers" actions={
+        <DraftsOf userId={userId}>
+          <NewIcp workspaceId={workspaceId} />
+        </DraftsOf>
+      }>
       <PageBody>
         <Table>
           <TableHeader>

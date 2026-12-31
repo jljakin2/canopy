@@ -15,7 +15,16 @@ import { useLoaded } from "./use-loaded";
 const link = "rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
 /** A finished piece, to read. An opinion or a compliment asked nothing more, so it can still be called something else. */
-export function FinishedPiece({ piece, onReopen }: { piece: QueuePiece; onReopen: () => void }) {
+export function FinishedPiece({
+  piece,
+  onReopen,
+  onDone,
+}: {
+  piece: QueuePiece;
+  onReopen: () => void;
+  /** Given when it has only just been answered. */
+  onDone?: () => void;
+}) {
   const loaded = useLoaded(piece.id, readFinished);
   if (piece.what === "opinion" || piece.what === "compliment") {
     return (
@@ -23,9 +32,16 @@ export function FinishedPiece({ piece, onReopen }: { piece: QueuePiece; onReopen
         <p className="text-ui text-pretty text-muted-foreground">
           Kept word for word. It says nothing about what they do, so no principle rests on it.
         </p>
-        <Button variant="outline" size="tap" onClick={onReopen}>
-          Answer again
-        </Button>
+        <div className="flex flex-wrap items-center gap-step-2">
+          {onDone && (
+            <Button size="tap" onClick={onDone}>
+              Done
+            </Button>
+          )}
+          <Button variant="outline" size="tap" onClick={onReopen}>
+            Answer again
+          </Button>
+        </div>
       </div>
     );
   }

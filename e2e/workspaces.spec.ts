@@ -31,7 +31,7 @@ test.beforeAll(async () => {
   const api = await fetch(`${localUrl()}/rest/v1/`, { headers: { apikey: secretKey() } });
   const { paths } = (await api.json()) as { paths: Record<string, Record<string, unknown>> };
   const exposed = Object.keys(paths).filter((path) => path !== "/" && !path.startsWith("/rpc/"));
-  views = ["principle_basis", "review_pieces"];
+  views = ["principle_basis", "principle_evidence", "review_pieces"];
   tables = exposed.map((path) => path.slice(1)).filter((name) => !views.includes(name));
 
   [first, second] = await Promise.all([createAccount(), createAccount()]);
@@ -120,6 +120,7 @@ test("a second account and a signed-out visitor change nothing of the first's", 
       ["change_principle", { p_principle: ids.principle, p_seen: "Faults surface at the next rental", p_statement: "Mine", p_why: "Mine" }],
       ["resolve_request", { p_piece: ids.request, p_title: "Mine", p_really: "Mine", p_shown_by: "Mine" }],
       ["answer_belief", { p_belief: ids.belief, p_now: "Mine" }],
+      ["edit_text", { p_table: "icps", p_column: "name", p_id: ids.icp, p_seen: "Regional rental firm", p_text: "Mine" }],
       ["write_missing_principle", { p_decision: ids.decision, p_statement: "Mine", p_icp: ids.icp }],
       ["record_decision", { p_workspace: second.workspaceId, p_title: "Show faults", p_kind: "product", p_note: "", p_principles: [], p_id: ids.decision }],
       ["record_decision", { p_workspace: first.workspaceId, p_title: "Mine", p_kind: "product", p_note: "", p_principles: [] }],

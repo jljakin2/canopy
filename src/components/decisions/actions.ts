@@ -1,7 +1,8 @@
 "use server";
 
-import { failed, saved } from "@/lib/data/result";
+import { changedElsewhere, failed, saved } from "@/lib/data/result";
 import type { Outcome, Result } from "@/lib/data/types";
+import { editText } from "@/lib/data/writes";
 import { signedIn } from "@/lib/supabase/signed-in";
 
 import type { Written } from "./new-decision";
@@ -16,16 +17,10 @@ export async function setOutcome(id: string, outcome: Outcome): Promise<Result> 
 
 /** `seen` is what was kept when the person wrote theirs: newer words are never written over unread. */
 export async function writeWhatHappened(id: string, seen: string, words: string): Promise<Result> {
-  const { supabase } = await signedIn();
-  const now = await supabase.from("decisions").select("what_happened").eq("id", id).maybeSingle();
-  if (now.error) return failed(now.error);
-  if (!now.data) return gone;
-  if (now.data.what_happened !== seen) {
-    return { ok: false, error: "This was changed since you opened it. Your words are kept here: reload to see both." };
-  }
-  const { data, error } = await supabase.from("decisions").update({ what_happened: words.trim() }).eq("id", id).select("id");
-  if (error) return failed(error);
-  return data.length > 0 ? saved(undefined) : gone;
+  return editText(
+    { table: "decisions", column: "what_happened", id, seen, text: words.trim() },
+    "That didn't save. It can be up to 10,000 characters.",
+  );
 }
 
 /** Marks a principle the decision relied on as wrong, or not. */
@@ -68,9 +63,7 @@ export async function editDecision(id: string, seen: Written, typed: Written): P
   const now = { ...row, principleIds: decision_principles.filter(({ was_missing }) => !was_missing).map(({ principle_id }) => principle_id) } as Written;
   if (sameDecision(now, next)) return saved(undefined);
   if (outcome !== "open") return { ok: false, error: "This is no longer open, so what it said and relied on stays as it was." };
-  if (!sameDecision(now, seen)) {
-    return { ok: false, error: "This was changed since you opened it. Your words are kept here: reload, then save again." };
-  }
+  if (!sameDecision(now, seen)) return changedElsewhere();
 
   const removed = now.principleIds.filter((one) => !next.principleIds.includes(one));
   const extra = next.principleIds.filter((one) => !now.principleIds.includes(one));

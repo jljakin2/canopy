@@ -1,9 +1,13 @@
 import type { Client } from "@/lib/supabase/server";
-import type { Belief, Decision, Principle, PrincipleBasis, PrincipleChange, ReviewPiece } from "@/lib/data/types";
+import type { Bearing, Belief, Decision, PrincipleBasis, PrincipleChange, ReviewPiece } from "@/lib/data/types";
 
-/** A piece that supports or contradicts a principle. */
+/** A piece someone has set against a principle, and what they answered. */
 export type Held = Pick<Belief, "id" | "before_text" | "now_text" | "answered_at" | "author_id" | "effect" | "principle_id"> & {
   piece: ReviewPiece;
+  /** "earlier" when what it contradicted has been put right since. */
+  bearing: Bearing;
+  /** What the principle said when this contradicted it. */
+  contradicted_wording: string | null;
 };
 
 type MissedDecision = Pick<Decision, "id" | "title" | "what_happened">;
@@ -21,12 +25,12 @@ export type Turn = {
   first?: boolean;
 };
 
-const heldColumns = "id, before_text, now_text, answered_at, author_id, effect, principle_id, piece:review_pieces!inner(*)";
+const heldColumns = "id, before_text, now_text, answered_at, author_id, effect, bearing, contradicted_wording, principle_id, piece:review_pieces!inner(*)";
 
-/** What has been said for and against one principle, the latest first. */
+/** Everything that ever bore on one principle, the latest first. */
 async function readHeld(supabase: Client, principleId: string): Promise<Held[]> {
   const { data, error } = await supabase
-    .from("beliefs")
+    .from("principle_evidence")
     .select(heldColumns)
     .eq("principle_id", principleId)
     .order("answered_at", { ascending: false });
@@ -37,9 +41,9 @@ async function readHeld(supabase: Client, principleId: string): Promise<Held[]> 
 /** Everything that contradicts any principle, by principle. */
 export async function readContradictions(supabase: Client): Promise<Record<string, Held[]>> {
   const { data, error } = await supabase
-    .from("beliefs")
+    .from("principle_evidence")
     .select(heldColumns)
-    .eq("effect", "contradicts")
+    .eq("bearing", "contradicts")
     .order("answered_at", { ascending: false });
   if (error) throw error;
   return Object.groupBy(data as unknown as Held[], (held) => held.principle_id!) as Record<string, Held[]>;
@@ -89,7 +93,7 @@ type Change = PrincipleChange & { decision: MissedDecision | null };
 
 /** Every rewording and every piece that bore on the principle, the latest first, down to how it was first written. */
 function turnsOf(
-  principle: Pick<Principle, "id" | "statement" | "created_at">,
+  principle: Pick<PrincipleBasis, "id" | "statement" | "created_at" | "started_by_piece">,
   held: Held[],
   changes: Change[],
   missedBy: MissedDecision | undefined,
@@ -128,16 +132,28 @@ function turnsOf(
     authorId: started?.author_id ?? null,
     before: { belief: started?.before_text },
     now: { wording: changes.at(-1)?.statement_before ?? principle.statement, belief: started?.now_text ?? undefined },
-    moved: started ? { by: "evidence", held: started } : missedBy ? { by: "decision", decision: missedBy } : null,
+    moved: startedBy(principle, started, missedBy),
     first: true,
   });
   return turns;
 }
 
+const deletedPiece: Turn["moved"] = { by: "gone", what: "Something from an interview or note that has since been deleted" };
+
+function startedBy(
+  { started_by_piece }: Pick<PrincipleBasis, "started_by_piece">,
+  started: Held | undefined,
+  missedBy: MissedDecision | undefined,
+): Turn["moved"] {
+  if (started) return { by: "evidence", held: started };
+  if (started_by_piece) return deletedPiece;
+  return missedBy ? { by: "decision", decision: missedBy } : null;
+}
+
 function movedBy(change: Change, cause: Held | undefined): Turn["moved"] {
   if (cause) return { by: "evidence", held: cause };
   if (change.decision) return { by: "decision", decision: change.decision };
-  if (change.cause === "belief") return { by: "gone", what: "Something from an interview or note that has since been deleted" };
+  if (change.cause === "belief") return deletedPiece;
   if (change.cause === "decision") return { by: "gone", what: "A decision that has since been deleted" };
   return null;
 }

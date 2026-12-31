@@ -364,10 +364,13 @@ export function NowQuestion({
     }
     const now = draft.now ?? "";
     if (!now.trim()) return askFor(nowId, "Write what you believe now.", byKey, setError);
-    const saved = await save(() => finishPiece(belief.id, now, given.answer));
+    const saved = await save(
+      () => finishPiece(belief.id, now, given.answer),
+      // The principle may have been reworded meanwhile: show how it reads now. After a lost
+      // answer it stays as it was, because the answer may be saved and is sent again as it is.
+      () => believed.state === "loaded" && believed.reload(),
+    );
     if (saved) onSaved({ now: now.trim(), answer: given.answer, before: chosen ?? null, after: saved.value });
-    // The principle may have been reworded meanwhile: show how it reads now.
-    else if (believed.state === "loaded") believed.reload();
   }
 
   return (

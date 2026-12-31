@@ -1,14 +1,15 @@
 "use client";
 
 import { PlusIcon } from "lucide-react";
-import { startTransition, useEffect, useId, useOptimistic, useRef } from "react";
+import { startTransition, useEffect, useId, useOptimistic, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { Result } from "@/lib/data/types";
 
-import { attempt, focusField, readDraft, useDraft, writeDraft } from "./drafts";
+import { attempt, focusField, useDraft, useDrafts } from "./drafts";
+import { LeftEarlier } from "./left-earlier";
 
 type Unsaved = { id: string; name: string; error: string };
 
@@ -36,10 +37,14 @@ export function AddInline({
   add: (name: string, id: string) => Promise<Result>;
 }) {
   const [draft, setDraft] = useDraft(draftKey);
+  const { readDraft, writeDraft } = useDrafts();
   const unsavedKey = `${draftKey}:unsaved`;
   const [unsavedList] = useDraft(unsavedKey);
   const unsaved = parse(unsavedList);
   const [sending, showSending] = useOptimistic<string[], string>([], (names, name) => [...names, name]);
+  const [typedHere, setTypedHere] = useState(false);
+  // Only what is typed here is added by leaving the field, never what an earlier or another tab left.
+  const leftHere = Boolean(draft?.trim()) && !typedHere;
   // Set when Escape closed the field, so focus goes back to the button.
   const refocus = useRef(false);
   const id = useId();
@@ -70,7 +75,7 @@ export function AddInline({
   function commit() {
     const name = draft?.trim();
     if (!name) return;
-    setDraft("");
+    setDraft("", false);
     send(name, crypto.randomUUID());
   }
 
@@ -113,7 +118,7 @@ export function AddInline({
           variant="ghost"
           size="sm"
           className="-ms-step-2 max-md:h-11"
-          onClick={() => setDraft("")}
+          onClick={() => setDraft("", false)}
         >
           <PlusIcon data-icon="inline-start" />
           {action}
@@ -127,6 +132,7 @@ export function AddInline({
             commit();
           }}
           onBlur={() => {
+            if (leftHere) return;
             commit();
             setDraft(null);
           }}
@@ -135,12 +141,15 @@ export function AddInline({
             <FieldLabel htmlFor={id}>{label}</FieldLabel>
             <Input
               id={id}
-              ref={focusField}
+              ref={leftHere ? undefined : focusField}
               value={draft}
               placeholder={example}
               autoComplete="off"
               aria-describedby={hint ? `${id}-hint` : undefined}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                setTypedHere(true);
+                setDraft(event.target.value, event.target.value.trim() !== "");
+              }}
               onKeyDown={(event) => {
                 if (event.key !== "Escape") return;
                 refocus.current = true;
@@ -148,6 +157,7 @@ export function AddInline({
               }}
             />
             {hint && <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription>}
+            {leftHere && <LeftEarlier onSave={commit} onDiscard={() => setDraft(null)} />}
           </Field>
         </form>
       )}

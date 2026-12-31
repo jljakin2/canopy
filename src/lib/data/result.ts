@@ -9,6 +9,12 @@ export function saved<T>(value: T): Result<T> {
   return { ok: true, value };
 }
 
+/** Someone, or another tab, got there first. Nothing was written. The page is read again, so that it shows what is there now. */
+export function changedElsewhere(): Result<never> {
+  revalidatePath("/", "layout");
+  return { ok: false, error: "That didn't save: this was changed elsewhere after you opened it. What you wrote is still here." };
+}
+
 export const alreadySaved: Result<never> = {
   ok: false,
   error: "This was already saved, with something different in it. Reload to see what was saved.",

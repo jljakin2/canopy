@@ -1,7 +1,6 @@
 "use client";
 
 import { SearchIcon } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
@@ -70,18 +69,34 @@ export function EditDecision({ decisionId, choices, written }: { decisionId: str
   const { saving, problem, save } = useSave();
   const { from, ...value } = draft.value;
   const href = `/decisions/${decisionId}`;
+  const reliedOn = choices.filter(({ principle }) => written.principleIds.includes(principle.id));
   return (
     <div className="flex flex-col gap-step-5">
       {from !== now && !saving && (
-        <p role="status" className="text-ui text-pretty">
-          This decision was changed after you started. Saving replaces it with what is written here.{" "}
-          <Link
-            href={href}
-            className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        <section role="status" className="flex max-w-3xl flex-col items-start gap-step-3 text-ui">
+          <p className="text-pretty">
+            This decision was changed after you started. Saving replaces it with what is written here. It now says:
+          </p>
+          <div className="flex flex-col gap-step-2 border-s ps-step-4 wrap-anywhere">
+            <p className="font-medium">{written.title}</p>
+            <p className="text-muted-foreground">{kinds[written.kind]}</p>
+            {written.note && <p className="whitespace-pre-wrap">{written.note}</p>}
+            <p className="text-muted-foreground">{reliedOn.length === 0 ? "No principle" : "It relies on"}</p>
+            {reliedOn.map(({ principle }) => (
+              <p key={principle.id}>{principle.statement}</p>
+            ))}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              draft.clear();
+              router.push(href);
+            }}
           >
-            See it as it is
-          </Link>
-        </p>
+            Keep it as it is
+          </Button>
+        </section>
       )}
       <DecisionFields
         choices={choices}

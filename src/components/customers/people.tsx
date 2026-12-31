@@ -5,7 +5,7 @@ import type { PrincipleBasis, Spine } from "@/lib/data/types";
 import { addPerson, describe, order, remove, rename } from "./actions";
 import { AddInline } from "./add-inline";
 import { AddPrinciple } from "./add-principle";
-import { EditInPlace, nameKey, startEditing } from "./edit-in-place";
+import { EditInPlace, nameKey, useStartEditing } from "./edit-in-place";
 import { ItemMenu } from "./item-menu";
 import { PrincipleList } from "./principle-list";
 import { Section } from "./section";
@@ -13,6 +13,7 @@ import { useOrder } from "./use-order";
 
 /** What is true whatever step anyone is on: of the whole company, then of each person all day. */
 export function People({ icp, principles }: { icp: Spine[number]; principles: PrincipleBasis[] }) {
+  const startEditing = useStartEditing();
   const { shown, moves, announcement } = useOrder(icp.people, (ids) => order("people", icp.id, ids));
   return (
     <Section title="Who they are">
@@ -34,7 +35,7 @@ export function People({ icp, principles }: { icp: Spine[number]; principles: Pr
                     draftKey={nameKey(person.id)}
                     label="Name or role"
                     value={person.name}
-                    save={(name) => rename("people", person.id, name)}
+                    save={(seen, name) => rename("people", person.id, seen, name)}
                   />
                 </h3>
                 <ItemMenu
@@ -51,7 +52,7 @@ export function People({ icp, principles }: { icp: Spine[number]; principles: Pr
                 label={`What a day is like for ${person.name}`}
                 value={person.description}
                 placeholder="What is their day like?"
-                save={(text) => describe("people", person.id, text)}
+                save={(seen, text) => describe("people", person.id, seen, text)}
                 multiline
                 tone="quiet"
               />

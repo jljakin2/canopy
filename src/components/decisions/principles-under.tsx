@@ -23,13 +23,14 @@ export type Under = {
   wasWrong: boolean;
   /** Its wording when the decision was made, when that is not its wording now. */
   saidThen: string | null;
-  /** Whether this decision is what changed its wording. */
-  corrected: boolean;
+  /** The changes this decision itself led to, the first one first. */
+  corrections: { id: string; before: string; after: string }[];
 };
 
 /** One principle under a decision, with what it rests on now. After a miss it can be marked wrong and corrected here. */
 export function PrincipleUnder({ decisionId, missed, under }: { decisionId: string; missed: boolean; under: Under }) {
-  const { principle, place, saidThen, corrected } = under;
+  const { principle, place, saidThen, corrections } = under;
+  const corrected = corrections.length > 0;
   const id = useId();
   const [wrong, showWrong] = useOptimistic(under.wasWrong);
   const [again, setAgain] = useState(false);
@@ -48,11 +49,21 @@ export function PrincipleUnder({ decisionId, missed, under }: { decisionId: stri
         <PlaceLine place={place} />
         <Basis principle={principle} />
       </div>
-      {saidThen && (
-        <div className="flex max-w-3xl flex-col gap-step-1 border-s ps-step-4 text-ui">
-          <p className="text-pretty text-muted-foreground">{corrected ? "Corrected because of this decision. When you decided, it said:" : "When you decided, it said:"}</p>
-          <p className="text-pretty wrap-anywhere">{saidThen}</p>
-        </div>
+      {saidThen && saidThen !== corrections[0]?.before && (
+        <Wording>
+          <Said label="When you decided, it said:" words={saidThen} />
+        </Wording>
+      )}
+      {corrections.map(({ id, before, after }) => (
+        <Wording key={id}>
+          <Said label="Corrected because of this decision. It said:" words={before} />
+          <Said label="It was changed to:" words={after} />
+        </Wording>
+      ))}
+      {corrected && corrections.at(-1)?.after !== principle.statement && (
+        <Wording>
+          <Said label="Reworded again since, for another reason. It now says:" words={principle.statement} />
+        </Wording>
       )}
       {missed ? (
         <div className="flex flex-wrap items-center gap-x-step-5 gap-y-step-2">
@@ -89,6 +100,19 @@ export function PrincipleUnder({ decisionId, missed, under }: { decisionId: stri
         />
       )}
     </li>
+  );
+}
+
+function Wording({ children }: { children: React.ReactNode }) {
+  return <div className="flex max-w-3xl flex-col gap-step-3 border-s ps-step-4 text-ui">{children}</div>;
+}
+
+function Said({ label, words }: { label: string; words: string }) {
+  return (
+    <div className="flex flex-col gap-step-1">
+      <p className="text-pretty text-muted-foreground">{label}</p>
+      <p className="text-pretty wrap-anywhere">{words}</p>
+    </div>
   );
 }
 

@@ -25,7 +25,7 @@ export async function readDecision(supabase: Client, spine: Spine, id: string) {
   // What each principle said when the decision was made is what its first change since then replaced.
   const changes = await supabase
     .from("principle_changes")
-    .select("principle_id, statement_before, decision_id")
+    .select("id, principle_id, statement_before, statement_after, decision_id")
     .in("principle_id", links.data!.map(({ principle }) => (principle as PrincipleBasis).id))
     .gt("created_at", decision.data.created_at)
     .order("created_at");
@@ -35,13 +35,14 @@ export async function readDecision(supabase: Client, spine: Spine, id: string) {
   const under = links.data!.map((link): Under & { wasMissing: boolean } => {
     const principle = link.principle as PrincipleBasis;
     const since = changes.data.filter(({ principle_id }) => principle_id === principle.id);
+    const corrections = since.filter(({ decision_id }) => decision_id === id);
     return {
       principle,
       place: placeNames(spine, principle),
       wasWrong: link.was_wrong,
       wasMissing: link.was_missing,
       saidThen: !link.was_missing && since[0] && since[0].statement_before !== principle.statement ? since[0].statement_before : null,
-      corrected: since.some(({ decision_id }) => decision_id === id),
+      corrections: corrections.map((change) => ({ id: change.id, before: change.statement_before, after: change.statement_after })),
     };
   });
   return {

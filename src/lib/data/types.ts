@@ -13,6 +13,8 @@ export type PieceKind = "quote" | "observation" | "usage";
 /** The first question's answers. */
 export type What = "happened" | "request" | "opinion" | "compliment";
 export type Effect = "supports" | "contradicts" | "new";
+/** What an answer does to its principle as it reads now. The database decides (view principle_evidence). */
+export type Bearing = "holds" | "contradicts" | "earlier";
 export type DecisionKind = "product" | "marketing";
 export type Outcome = "open" | "held" | "missed";
 /** The question a piece waits on. "behind" is an unexplained request; "ask" is parked for the next conversation. */

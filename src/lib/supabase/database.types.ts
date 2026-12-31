@@ -476,6 +476,7 @@ export type Database = {
           author_id: string | null;
           belief_id: string | null;
           cause: string;
+          corrects: boolean;
           created_at: string;
           decision_id: string | null;
           id: string;
@@ -490,6 +491,7 @@ export type Database = {
           author_id?: string | null;
           belief_id?: string | null;
           cause: string;
+          corrects?: boolean;
           created_at?: string;
           decision_id?: string | null;
           id?: string;
@@ -503,6 +505,7 @@ export type Database = {
           author_id?: string | null;
           belief_id?: string | null;
           cause?: string;
+          corrects?: boolean;
           created_at?: string;
           decision_id?: string | null;
           id?: string;
@@ -518,6 +521,13 @@ export type Database = {
             columns: ["workspace_id", "belief_id"];
             isOneToOne: false;
             referencedRelation: "beliefs";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "principle_changes_workspace_id_belief_id_fkey";
+            columns: ["workspace_id", "belief_id"];
+            isOneToOne: false;
+            referencedRelation: "principle_evidence";
             referencedColumns: ["workspace_id", "id"];
           },
           {
@@ -558,6 +568,7 @@ export type Database = {
           icp_id: string;
           id: string;
           person_id: string | null;
+          started_by_piece: boolean;
           statement: string;
           step_id: string | null;
           workspace_id: string;
@@ -570,6 +581,7 @@ export type Database = {
           icp_id: string;
           id?: string;
           person_id?: string | null;
+          started_by_piece?: boolean;
           statement: string;
           step_id?: string | null;
           workspace_id: string;
@@ -581,6 +593,7 @@ export type Database = {
           icp_id?: string;
           id?: string;
           person_id?: string | null;
+          started_by_piece?: boolean;
           statement?: string;
           step_id?: string | null;
           workspace_id?: string;
@@ -792,6 +805,7 @@ export type Database = {
           observations: number;
           person_id: string | null;
           quotes: number;
+          started_by_piece: boolean;
           statement: string;
           step_id: string | null;
           usage_facts: number;
@@ -840,6 +854,59 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "steps";
             referencedColumns: ["workspace_id", "icp_id", "id"];
+          },
+        ];
+      };
+      principle_evidence: {
+        Row: {
+          answered_at: string | null;
+          author_id: string | null;
+          bearing: string | null;
+          before_text: string;
+          contradicted_wording: string | null;
+          effect: string | null;
+          id: string;
+          now_text: string | null;
+          piece_id: string;
+          principle_id: string | null;
+          workspace_id: string;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "beliefs_workspace_id_fkey";
+            columns: ["workspace_id"];
+            isOneToOne: false;
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "beliefs_workspace_id_piece_id_fkey";
+            columns: ["workspace_id", "piece_id"];
+            isOneToOne: false;
+            referencedRelation: "pieces";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "beliefs_workspace_id_piece_id_fkey";
+            columns: ["workspace_id", "piece_id"];
+            isOneToOne: false;
+            referencedRelation: "review_pieces";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "beliefs_workspace_id_principle_id_fkey";
+            columns: ["workspace_id", "principle_id"];
+            isOneToOne: false;
+            referencedRelation: "principle_basis";
+            referencedColumns: ["workspace_id", "id"];
+          },
+          {
+            foreignKeyName: "beliefs_workspace_id_principle_id_fkey";
+            columns: ["workspace_id", "principle_id"];
+            isOneToOne: false;
+            referencedRelation: "principles";
+            referencedColumns: ["workspace_id", "id"];
           },
         ];
       };
@@ -947,6 +1014,10 @@ export type Database = {
           p_statement: string;
           p_why: string;
         };
+        Returns: string;
+      };
+      edit_text: {
+        Args: { p_column: string; p_id: string; p_seen: string; p_table: string; p_text: string };
         Returns: string;
       };
       order_steps: { Args: { p_journey: string; p_steps: string[] }; Returns: undefined };

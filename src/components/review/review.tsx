@@ -69,7 +69,9 @@ export function Review({ data }: { data: ReviewData }) {
   const { list, counts, spine } = data;
   const draftKey = (pieceId: string) => `${data.userId}:${pieceId}`;
   const known = [...data.pieces, data.opened, held];
-  const current = asked ? (known.find((piece) => piece?.id === asked) ?? null) : (data.pieces[0] ?? null);
+  // Finished opens on a piece that is done: while one that can be answered again is in view, the server holds the others back.
+  const first = (list === "finished" && data.pieces.find(({ stage }) => stage === "done")) || data.pieces[0];
+  const current = asked ? (known.find((piece) => piece?.id === asked) ?? null) : (first ?? null);
   const notFound = asked !== null && !current;
   // A piece keeps its place in the queue until the reader moves on from it.
   const rows =
@@ -156,6 +158,12 @@ export function Review({ data }: { data: ReviewData }) {
   function onWhat(piece: QueuePiece, what: What) {
     if (what === "happened" || what === "request") return stay(piece);
     clearDraft(draftKey(piece.id));
+    // After the last one there is only what the thinking has changed, which must not be seen before
+    // this can no longer be undone. So it stays in view, with its own way to answer again.
+    if (rows.length === 1) {
+      stay(piece);
+      return article.current?.focus({ preventScroll: true });
+    }
     const kept = toast.add({
       title: what === "opinion" ? "Kept as an opinion" : "Kept as a compliment",
       actionProps: {
@@ -171,7 +179,11 @@ export function Review({ data }: { data: ReviewData }) {
 
   async function undoWhat(piece: QueuePiece) {
     const undone = await answerWhat(piece.id, null).catch(() => null);
-    if (undone?.ok) show({ ...piece, what: null, stage: "what" });
+    if (undone?.ok) {
+      show({ ...piece, what: null, stage: "what" });
+      // What is on the page may be finished pieces. It is waiting again, and opens among those that wait.
+      if (list === "finished") router.replace(`/review?piece=${piece.id}`);
+    }
     else toast.add({ type: "error", title: "That wasn't undone", description: "Open it under Finished and try again." });
   }
 
@@ -410,7 +422,13 @@ export function Review({ data }: { data: ReviewData }) {
                   onSaved={(answered) => onAnswered(current, answered)}
                 />
               )}
-              {asking === "finished" && <FinishedPiece piece={current} onReopen={() => void undoWhat(current)} />}
+              {asking === "finished" && (
+                <FinishedPiece
+                  piece={current}
+                  onReopen={() => void undoWhat(current)}
+                  onDone={list === "waiting" ? next : undefined}
+                />
+              )}
             </article>
           )}
         </Pane>

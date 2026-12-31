@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { addJourney, addStep, order, remove, rename } from "./actions";
 import { AddInline } from "./add-inline";
 import { AddPrinciple } from "./add-principle";
-import { EditInPlace, nameKey, startEditing } from "./edit-in-place";
+import { EditInPlace, nameKey, useStartEditing } from "./edit-in-place";
 import { ItemMenu, type Move } from "./item-menu";
 import { PrincipleList, principlesAt } from "./principle-list";
 import { Section } from "./section";
@@ -58,6 +58,7 @@ function JourneyRow({
   principles: PrincipleBasis[];
   moves: Move[];
 }) {
+  const startEditing = useStartEditing();
   const { shown, move, moves: stepMoves, announcement } = useOrder(journey.steps, (ids) => orderSteps(journey.id, ids));
   const [dragged, setDragged] = useState<string | null>(null);
   // The gap a dragged step would drop into, counted from before the first.
@@ -78,7 +79,7 @@ function JourneyRow({
             draftKey={nameKey(journey.id)}
             label="Journey name"
             value={journey.name}
-            save={(name) => rename("journeys", journey.id, name)}
+            save={(seen, name) => rename("journeys", journey.id, seen, name)}
             size="body"
           />
         </h3>
@@ -160,6 +161,7 @@ function StepColumn({
   onDragEnd: () => void;
   onDragOver: React.DragEventHandler<HTMLLIElement>;
 }) {
+  const startEditing = useStartEditing();
   const at = { personId: null, stepId: step.id };
   const { starting, hurting } = principlesAt(principles, at);
   const known = [...starting, ...hurting];
@@ -205,7 +207,7 @@ function StepColumn({
               draftKey={nameKey(step.id)}
               label="Step name"
               value={step.name}
-              save={(name) => rename("steps", step.id, name)}
+              save={(seen, name) => rename("steps", step.id, seen, name)}
             />
           </h4>
           <ItemMenu

@@ -122,7 +122,7 @@ function PrincipleRow({
         <ul className="flex flex-col gap-step-4 border-s ps-step-4">
           {shown.map((piece) => (
             <li key={piece.id} className="flex flex-col gap-step-1">
-              {piece.effect === "contradicts" && <span className="text-caption font-medium">Contradicts it</span>}
+              {piece.bearing === "contradicts" && <span className="text-caption font-medium">Contradicts it</span>}
               <Evidence
                 kind={piece.kind}
                 text={piece.text}

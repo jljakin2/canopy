@@ -14,12 +14,12 @@ import type { Result } from "@/lib/data/types";
 const drafts = new Map<string, string | null>();
 const listeners = new Set<() => void>();
 
-function subscribe(listener: () => void) {
+export function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
-function read(key: string): string | null {
+export function read(key: string): string | null {
   if (!drafts.has(key)) {
     try {
       drafts.set(key, sessionStorage.getItem(key) ?? localStorage.getItem(key));
@@ -30,18 +30,16 @@ function read(key: string): string | null {
   return drafts.get(key) ?? null;
 }
 
-function write(key: string, value: string | null) {
+/** `lasting` is false for a field that is only open: with nothing typed in it, it need not outlive the tab. */
+export function write(key: string, value: string | null, lasting = true) {
   const last = read(key);
   drafts.set(key, value);
   try {
-    if (value !== null) {
-      sessionStorage.setItem(key, value);
-      localStorage.setItem(key, value);
-    } else {
-      sessionStorage.removeItem(key);
-      // Another tab's words are not this one's to remove.
-      if (localStorage.getItem(key) === last) localStorage.removeItem(key);
-    }
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, value);
+    if (value !== null && lasting) localStorage.setItem(key, value);
+    // Another tab's words are not this one's to remove.
+    else if (localStorage.getItem(key) === last) localStorage.removeItem(key);
   } catch {
     // Storage is full or turned off: the draft still lives as long as the page.
   }

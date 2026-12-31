@@ -92,7 +92,11 @@ export function Queue({
         </section>
       ))}
       {list === "finished" && counts.finished > pieces.length && (
-        <p className="p-step-4 text-caption text-pretty text-muted-foreground">The latest {pieces.length} are here.</p>
+        <p className="p-step-4 text-caption text-pretty text-muted-foreground">
+          {pieces.some(({ stage }) => stage === "done")
+            ? `The latest ${pieces.length} are here.`
+            : "The rest are left out while the open one can still be answered again."}
+        </p>
       )}
     </div>
   );
